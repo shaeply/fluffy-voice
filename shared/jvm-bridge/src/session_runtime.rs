@@ -46,7 +46,7 @@ pub(crate) fn lookup(id: u64) -> Result<Arc<SessionBridge>> {
 }
 
 /// Registry entries are resource handles, not alternate account state. Each
-/// entry owns the same core session/flow as desktop for its application lifetime.
+/// entry owns its core session/flow for its application lifetime.
 pub(crate) struct SessionBridge {
     pub host: Arc<SessionHost>,
     core: AccountSession,

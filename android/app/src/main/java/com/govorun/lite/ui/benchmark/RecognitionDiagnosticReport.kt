@@ -39,7 +39,7 @@ internal object RecognitionDiagnosticReport {
             if (state == "failed") appendLine("Код: ${failureCode(stage)} · этап: $stage")
             if (result.isNotEmpty()) appendLine(result)
             appendLine("Микрофон, клавиатура, вставка и онлайн-обработка не тестировались.")
-            appendLine("Это скорость Говоруна на одинаковом аудио; движки Android и desktop различаются.")
+            appendLine("Это скорость Говоруна на одинаковом аудио на этом устройстве.")
             appendLine("Успешное распознавание подтверждает эту нагрузку, а не исправность всех драйверов.")
         }
     }

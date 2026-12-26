@@ -7,7 +7,7 @@ import java.nio.ByteOrder
 /**
  * What a speech segment gets from the sound just before it. Silero starts a phrase a little after its first sound, so the
  * first segment keeps everything recorded before it (up to six seconds) and a later one up to 450 ms, never reaching into
- * the previous segment — the desktop's rule. Bench of 29 Oct 2026 («до паузы»): the first word was cut in 5.6% of short
+ * the previous segment. Bench of 29 Oct 2026 («до паузы»): the first word was cut in 5.6% of short
  * phrases without it and in none with it; recording with the button and noise unchanged. Dictation and the recognition
  * that Echo's notes use both take a segment through here, so a fix of one is a fix of the other.
  */

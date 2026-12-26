@@ -10,9 +10,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEST_DIR="${SCRIPT_DIR}/../app/src/main/assets/models/gigaam-v4"
 STOCK_DECODER_SHA="db691eda65d762e8aeab25b58ccbc6d23d535ff584823b25b8de59d4441df26c"
 DECODER_SHA="$STOCK_DECODER_SHA"
-if [[ "${1:-}" == --desktop ]]; then
-  DECODER_SHA="e92cd311b5a941d2f2e7cc1864548faa8318dc4d87613c262cedb5094afaad4b"
-fi
 
 mkdir -p "${DEST_DIR}"
 

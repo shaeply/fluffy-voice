@@ -1,4 +1,4 @@
-// Android packages the same sorted Russian keyboard lexicon as macOS with
+// Android packages the same sorted Russian keyboard lexicon, with
 // one ISO-8859-5 byte per letter (SWS2). Borrow its read-only NDK asset buffer.
 use jni::{
     objects::{GlobalRef, JObject, JString},

@@ -54,7 +54,7 @@ def main():
         parser.error('Rust is required; configure cargo before building the shared core')
     env = os.environ.copy()
     # Trust is selected by this Gradle variant, never inherited accidentally
-    # from a previous desktop/test build in the same terminal.
+    # from a previous test build in the same terminal.
     env.pop('GOVORUN_ACCOUNT_ORIGIN', None)
     env.pop('GOVORUN_AUTH_SCHEME', None)
     env.pop('GOVORUN_STYLES_ORIGIN', None)
@@ -70,7 +70,7 @@ def main():
         env['GOVORUN_ACCOUNT_ORIGIN'] = args.account_origin
         env['GOVORUN_AUTH_SCHEME'] = args.auth_scheme
     # All clients reuse one existing application cache; do not add an Android Rust cache.
-    target_dir = Path(env.get('CARGO_TARGET_DIR', clients / 'desktop/target')).resolve()
+    target_dir = Path(env.get('CARGO_TARGET_DIR', clients / 'shared/target')).resolve()
     env['CARGO_TARGET_DIR'] = str(target_dir)
     command = [cargo, 'build', '--locked', '--release', '--manifest-path', str(clients / 'shared/Cargo.toml'), '-p', 'govorun-jvm-bridge']
     if args.host:

@@ -135,7 +135,7 @@ impl Legacy for AndroidLegacy {
         table().consent.iter().any(|prefix| row.starts_with(prefix))
     }
     fn fresh(&self) -> Vec<(&'static str, String, Cell)> {
-        // The lost sync choice is asked once again for any account, as desktop does.
+        // The lost sync choice is asked once again for any account.
         vec![("sync.enrollment", "govorun_account_sync_enrollment_v1/requested_any".into(), Cell::Scalar(json!({"b":true})))]
     }
     fn empty_after_move_is_damage(&self) -> bool {

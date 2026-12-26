@@ -20,7 +20,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-/** Application-scoped I/O adapter for the same account command owner as desktop.
+/** Application-scoped I/O adapter for the account command owner.
  * A disappearing UI waiter does not destroy an account transaction. Explicit
  * cancel/logout commands revoke it in the shared owner, including network I/O.
  */

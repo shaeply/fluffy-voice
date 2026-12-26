@@ -9,7 +9,7 @@ import com.govorun.lite.util.StorageKeys
  * turned on, and a stored choice either way is kept). The last dictated text is kept only in this
  * process's memory — never on disk — so a dictation that could not be inserted can be copied from
  * the home screen. Replaced by the next dictation, dropped when the option is turned off, gone when
- * the process ends. Same rule as the desktop tray item.
+ * the process ends.
  */
 internal object LastDictation {
     data class Entry(val text: String, val original: String?, val appliedStyle: String?)

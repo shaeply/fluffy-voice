@@ -1,4 +1,4 @@
-//! Composition only: Android uses the desktop Stylization owner and supplies
+//! Composition only: Android reuses the core Stylization owner and supplies
 //! physical storage, transport, settings and connectivity through JNI effects.
 use crate::{session_host::SessionHost, session_style_ports::StylePorts};
 use govorun_core::{
@@ -123,7 +123,7 @@ impl StylesBridge {
         let mut previous = self.projection.lock().await;
         let epoch = self.account.snapshot().session_generation;
         let observed = self.owner.dispatch(Command::Observation {},&|_|{}).await;
-        // A superseded Core read is not a new display state, just as on desktop.
+        // A superseded Core read is not a new display state.
         // Keep the last projection; real storage failures remain visible below.
         let value = match &observed {
             Err(Error::SessionChanged) => return Err(Error::SessionChanged),
