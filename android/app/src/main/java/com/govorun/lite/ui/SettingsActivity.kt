@@ -147,7 +147,6 @@ class SettingsActivity : ComponentActivity() {
             SettingsEvent.OpenAuthorizedApps -> open(AuthorizedAppsActivity::class.java)
             SettingsEvent.OpenPrivacy -> openExternal(R.string.about_privacy_url)
             SettingsEvent.OpenLicenses -> open(LicensesActivity::class.java)
-            SettingsEvent.OpenDesktopVersions -> ProductNotice.openDesktop(this)
             SettingsEvent.OpenSource -> openExternal(R.string.about_github_url)
             SettingsEvent.ReplayOnboarding -> startActivity(OnboardingActivity.replayIntent(this))
             SettingsEvent.RequestVolumeKeyAccess -> {

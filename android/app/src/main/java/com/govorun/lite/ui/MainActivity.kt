@@ -363,8 +363,6 @@ class MainActivity : ComponentActivity() {
             HomeEvent.OpenReview -> openRuStoreReview()
             HomeEvent.OpenEcho -> ProductNotice.openEcho(this)
             HomeEvent.DismissEchoNotice -> { ProductNotice.viewed(this); refresh() }
-            HomeEvent.OpenDesktopVersions -> ProductNotice.openDesktop(this)
-            HomeEvent.DismissDesktopNotice -> { ProductNotice.dismissDesktop(this); refresh() }
             HomeEvent.OpenProducts -> startActivity(Intent(this, OurProductsActivity::class.java))
             is HomeEvent.OpenLink -> runCatching {
                 startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(event.url)))

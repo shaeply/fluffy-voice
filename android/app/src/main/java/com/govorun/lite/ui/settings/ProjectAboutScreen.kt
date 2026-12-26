@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
-import com.adamglin.phosphoricons.regular.Laptop
 import com.adamglin.phosphoricons.regular.Code
 import com.adamglin.phosphoricons.regular.GithubLogo
 import com.adamglin.phosphoricons.regular.Gavel
@@ -50,14 +49,11 @@ internal fun ProjectAboutScreen(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(ProductTokens.Spacing.Sm)) {
                 KeyboardAboutVersionRow(version)
-                Text("Голосовой ввод для Android, macOS и Windows.",
+                Text("Голосовой ввод для Android.",
                     Modifier.padding(horizontal = ProductTokens.Settings.RowInset),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             SettingsSection("Ссылки") {
-                SettingsLinkRow(PhosphorIcons.Regular.Laptop, "Версии для компьютера",
-                    onClick = { onEvent(SettingsEvent.OpenDesktopVersions) })
-                ProductDivider()
                 SettingsLinkRow(PhosphorIcons.Regular.Star, "Оставить отзыв в RuStore",
                     onClick = { onEvent(SettingsEvent.OpenReview) })
                 ProductDivider()

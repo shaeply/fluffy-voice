@@ -17,23 +17,12 @@ internal object ProductNotice {
     const val REVISION = "echo-2026-11"
     private const val FILE = "govorun_product_notices"
     private const val KEY = "seen_revision"
-    private const val FIRST_HOME_DAY = "desktop_first_home_day"
-    private const val DESKTOP_SEEN = "desktop_versions_seen"
+    private const val FIRST_HOME_DAY = "first_home_day"
     private const val ECHO_HANDLED = "echo_home_handled"
 
     fun visitHome(context: Context, day: LocalDate = LocalDate.now()) {
         val prefs = GovorunPreferences.of(context, FILE)
         if (!prefs.contains(FIRST_HOME_DAY)) prefs.edit().putLong(FIRST_HOME_DAY, day.toEpochDay()).apply()
-    }
-
-    fun desktopAvailable(context: Context, input: InputHistory): Boolean {
-        val prefs = GovorunPreferences.of(context, FILE)
-        val today = input.today.toEpochDay()
-        val firstDay = prefs.getLong(FIRST_HOME_DAY, today)
-        if (prefs.getBoolean(DESKTOP_SEEN, false) || today - firstDay < 2) return false
-        return input.days.withIndex().any { (index, counts) ->
-            today - (input.days.lastIndex - index) >= firstDay && counts.words > 0
-        }
     }
 
     fun echoAvailable(context: Context, input: InputHistory): Boolean {
@@ -50,19 +39,6 @@ internal object ProductNotice {
             viewed(activity)
         } catch (_: ActivityNotFoundException) {
             Toast.makeText(activity, R.string.echo_product_link_error, Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    fun dismissDesktop(context: Context) {
-        GovorunPreferences.of(context, FILE).edit().putBoolean(DESKTOP_SEEN, true).apply()
-    }
-
-    fun openDesktop(activity: Activity) {
-        try {
-            activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(activity.getString(R.string.desktop_versions_url))))
-            dismissDesktop(activity)
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(activity, "Не удалось открыть ссылку", Toast.LENGTH_SHORT).show()
         }
     }
 

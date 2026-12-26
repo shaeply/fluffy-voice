@@ -21,7 +21,6 @@ data class HomeUiState(
     val improvementTrialAvailable: Boolean = false,
     val improvementIntroductionPending: Boolean = false,
     val newProducts: Boolean = false,
-    val desktopNoticeAvailable: Boolean = false,
     val echoNoticeAvailable: Boolean = false,
     val keyboardReady: Boolean = false,
     val volumeKeyUnavailable: Boolean = false,
@@ -187,8 +186,6 @@ sealed interface HomeEvent {
     data object OpenEcho : HomeEvent
     data object DismissEchoNotice : HomeEvent
     data object OpenProducts : HomeEvent
-    data object OpenDesktopVersions : HomeEvent
-    data object DismissDesktopNotice : HomeEvent
     /** A server announcement's button: a release page or our site in the browser. */
     data class OpenLink(val url: String) : HomeEvent
     data class SetOffline(val enabled: Boolean) : HomeEvent

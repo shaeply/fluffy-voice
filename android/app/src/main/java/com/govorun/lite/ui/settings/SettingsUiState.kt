@@ -109,7 +109,6 @@ sealed interface SettingsEvent {
     data object OpenKeyboardSettings : SettingsEvent
     data object OpenPrivacy : SettingsEvent
     data object OpenLicenses : SettingsEvent
-    data object OpenDesktopVersions : SettingsEvent
     data object OpenSource : SettingsEvent
     data object ReplayOnboarding : SettingsEvent
     data object RequestVolumeKeyAccess : SettingsEvent
@@ -134,7 +133,7 @@ sealed interface SettingsEvent {
             this !is OpenJournal &&
             this !is OpenPrivacy &&
             this !is OpenLicenses &&
-            this !is OpenSource && this !is OpenDesktopVersions &&
+            this !is OpenSource &&
             this !is ReplayOnboarding &&
             this !is RequestVolumeKeyAccess &&
             this !is CopyDiagnostics

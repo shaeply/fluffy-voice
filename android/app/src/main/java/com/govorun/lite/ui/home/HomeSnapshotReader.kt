@@ -155,7 +155,6 @@ class HomeSnapshotReader(context: Context) {
             issues = issues,
             statistics = statistics,
             echoNoticeAvailable = ready && !improvementPending && ProductNotice.echoAvailable(appContext, statistics.input),
-            desktopNoticeAvailable = ProductNotice.desktopAvailable(appContext, statistics.input),
             lastDictation = lastDictation?.text,
             lastDictationOriginal = lastDictation?.original,
             dictionary = DictionarySummaryState(

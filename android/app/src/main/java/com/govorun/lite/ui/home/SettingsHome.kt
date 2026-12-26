@@ -32,7 +32,6 @@ import com.adamglin.phosphoricons.regular.GearSix
 import com.adamglin.phosphoricons.regular.BookOpenText
 import com.adamglin.phosphoricons.regular.ChatCircle
 import com.adamglin.phosphoricons.regular.Waveform
-import com.adamglin.phosphoricons.regular.Laptop
 import com.adamglin.phosphoricons.regular.Keyboard
 import com.adamglin.phosphoricons.regular.Microphone
 import com.adamglin.phosphoricons.regular.Ghost
@@ -157,16 +156,6 @@ internal fun SettingsHome(
                         action = "Посмотреть Эхо",
                         onAction = { onEvent(HomeEvent.OpenEcho) },
                         onClose = { closedNews = true; onEvent(HomeEvent.DismissEchoNotice) },
-                    )
-                }
-                state.desktopNoticeAvailable -> item("desktop") {
-                    HomeNoticeCard(
-                        title = "Говорун на компьютере",
-                        text = "На macOS и Windows тоже можно диктовать письма, сообщения и заметки.",
-                        icon = PhosphorIcons.Regular.Laptop,
-                        action = "Посмотреть версии",
-                        onAction = { onEvent(HomeEvent.OpenDesktopVersions) },
-                        onClose = { closedNews = true; onEvent(HomeEvent.DismissDesktopNotice) },
                     )
                 }
                 invite -> item("review") {
