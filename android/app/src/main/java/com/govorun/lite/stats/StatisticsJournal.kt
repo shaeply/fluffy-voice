@@ -27,17 +27,14 @@ internal object StatisticsJournal {
         }
         if (snapshot.getJSONObject("state").optBoolean("continuityImported")) snapshot
         else evaluate(snapshot, JSONObject().put("kind", "inspect"),
-            StatisticsContinuity.read(context, null, LocalDate.now().toString()))
+            StatisticsContinuity.read(context, LocalDate.now().toString()))
     }
 
     fun step(context: Context, event: JSONObject): JSONObject = synchronized(StatsSyncBarrier.lock) {
         val snapshot = snapshot(context)
         val state = snapshot.getJSONObject("state")
-        val account = event.optString("account").takeIf { it.isNotEmpty() && it != "null" }
-        val needsAccount = account != null && state.getJSONObject("accounts")
-            .optJSONObject(account)?.optBoolean("continuityImported") != true
-        val previous = if (!state.optBoolean("continuityImported") || needsAccount)
-            StatisticsContinuity.read(context, account, event.optString("today", LocalDate.now().toString())) else null
+        val previous = if (!state.optBoolean("continuityImported"))
+            StatisticsContinuity.read(context, event.optString("today", LocalDate.now().toString())) else null
         val decision = evaluate(snapshot, event, previous)
         val saved = JSONObject().put("schemaVersion", 1).put("state", decision.getJSONObject("state"))
             .put("projection", decision.getJSONObject("projection"))
@@ -45,11 +42,5 @@ internal object StatisticsJournal {
             .putString(KEY, saved.toString()).commit())
         if (decision.getJSONObject("state").getLong("epoch") != state.getLong("epoch")) InputStatisticsStore.get(context).reset()
         decision
-    }
-
-    fun projection(context: Context, accountId: String? = null): JSONObject {
-        val views = snapshot(context).getJSONObject("projection")
-        return accountId?.let { views.getJSONObject("accounts").optJSONObject(it) }
-            ?: views.getJSONObject("local")
     }
 }
