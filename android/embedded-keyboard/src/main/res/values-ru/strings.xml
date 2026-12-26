@@ -6,7 +6,6 @@
     <string name="keyboard_delete_acceleration">Ускорение удаления</string>
     <string name="keyboard_delete_acceleration_summary">При удержании Backspace в текстовых полях удаляются слова с нарастающей скоростью. В обычном режиме символы удаляются по одному с постоянным интервалом.</string>
     <string name="keyboard_command_settings">Настройки клавиатуры</string>
-    <string name="keyboard_panel_modes">Режимы клавиатуры</string>
     <string name="keyboard_panel_mode_full">Полная клавиатура</string>
     <string name="keyboard_panel_mode_compact">Компактная панель</string>
     <string name="keyboard_panel_mode_fixed">Закреплённая панель</string>

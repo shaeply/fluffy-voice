@@ -114,7 +114,6 @@ class SetupActivity : ComponentActivity() {
 
     private fun requestedSection(intent: Intent): Section? = when {
         intent.getBooleanExtra(EXTRA_TOOLBAR, false) -> Section.TOOLBAR
-        intent.getBooleanExtra(EXTRA_PROOFREADING, false) -> Section.INPUT
         else -> null
     }
 
@@ -486,6 +485,5 @@ class SetupActivity : ComponentActivity() {
     companion object {
         internal const val OPEN_SETTINGS = "ru.govorun.keyboard.action.OPEN_SETTINGS"
         internal const val EXTRA_TOOLBAR = "keyboard_toolbar"
-        internal const val EXTRA_PROOFREADING = "keyboard_proofreading"
     }
 }

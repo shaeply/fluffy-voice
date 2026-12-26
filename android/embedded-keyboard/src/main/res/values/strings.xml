@@ -9,7 +9,6 @@
     <string name="keyboard_delete_acceleration">Backspace acceleration</string>
     <string name="keyboard_delete_acceleration_summary">Holding Backspace deletes words at increasing speed in text fields. In regular mode, it deletes one character at a time at a steady rate.</string>
     <string name="keyboard_command_settings">Keyboard settings</string>
-    <string name="keyboard_panel_modes">Keyboard modes</string>
     <string name="keyboard_panel_mode_full">Full keyboard</string>
     <string name="keyboard_panel_mode_compact">Compact panel</string>
     <string name="keyboard_panel_mode_fixed">Docked panel</string>

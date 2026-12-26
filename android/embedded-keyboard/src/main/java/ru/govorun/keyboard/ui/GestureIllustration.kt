@@ -108,7 +108,7 @@ internal fun GestureIllustration(lesson: GestureExample, stage: () -> GestureSta
     val enter = painterResource(R.drawable.ic_enter)
     val expand = painterResource(R.drawable.ic_keyboard)
     val restore = painterResource(R.drawable.ic_restore_dictation)
-    val edit = painterResource(com.product.ui.R.drawable.ic_keyboard_text_official)
+    val clipboard = painterResource(R.drawable.ic_keyboard_clipboard)
     val route = remember(lesson, birdX) { routeFor(lesson, birdX) }
     val measurer = rememberTextMeasurer()
     val glyphStyle = MaterialTheme.typography.labelLarge.copy(fontSize = with(LocalDensity.current) { 15f.toSp() })
@@ -190,7 +190,7 @@ internal fun GestureIllustration(lesson: GestureExample, stage: () -> GestureSta
                                 if (folding && frame.fold > 0f) {
                                     val step = (WIDTH - 2 * MARGIN) / 5f
                                     val tint = colors.onSurfaceVariant.copy(alpha = frame.fold * .68f)
-                                    listOf(0 to expand, 1 to edit, 3 to backspace, 4 to enter).forEach { (slot, glyph) ->
+                                    listOf(0 to expand, 1 to clipboard, 3 to backspace, 4 to enter).forEach { (slot, glyph) ->
                                         icon(glyph, Offset(MARGIN + (slot + .5f) * step, BAR_Y), tint)
                                     }
                                 }
