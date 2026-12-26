@@ -73,8 +73,6 @@ fun OnboardingScreen(
     onSurface: (DictationSurface) -> Unit,
     onEnableKeyboard: () -> Unit,
     onSelectKeyboard: () -> Unit,
-    onTryImprovement: (() -> Unit)? = null,
-    improvementAction: String = "Войти и попробовать",
 ) {
     val surfaceStep = state.step == OnboardingStep.DICTATION_SURFACE
     // Keep the entry page when Android changes the active IME during setup.
@@ -83,25 +81,22 @@ fun OnboardingScreen(
     }
     var inputPage by rememberSaveable(state.step) { mutableStateOf(first) }
     var visitedSetup by rememberSaveable(state.step) { mutableStateOf(false) }
-    val offer = onTryImprovement != null
     val next = state.nextSurfaceSetup
-    val page = if (inputPage == SurfacePage.IMPROVEMENT && !offer) first else inputPage
+    val page = inputPage
     LaunchedEffect(surfaceStep, page, next) {
-        if (surfaceStep && inputPage == SurfacePage.IMPROVEMENT && next != null) {
+        if (surfaceStep && page == SurfacePage.SETUP && next != null) {
             visitedSetup = true
-            inputPage = SurfacePage.SETUP
         }
     }
     val includeSetup = first == SurfacePage.CHOICE && (next != null || state.surface == null || visitedSetup)
     val steps = state.steps
     val total = steps.size + if (OnboardingStep.DICTATION_SURFACE in steps) {
-        (if (includeSetup) 1 else 0) + (if (offer) 1 else 0)
+        if (includeSetup) 1 else 0
     } else 0
     val index = when {
         surfaceStep -> steps.indexOf(state.step) + 1 + when (page) {
             SurfacePage.CHOICE -> 0
             SurfacePage.SETUP -> if (first == SurfacePage.SETUP) 0 else 1
-            SurfacePage.IMPROVEMENT -> if (includeSetup) 2 else 1
         }
         state.keyboardInvitation -> total
         else -> steps.indexOf(state.step) + 1
@@ -109,7 +104,6 @@ fun OnboardingScreen(
     val back: () -> Unit = {
         when {
             !surfaceStep || page == first -> onBack()
-            page == SurfacePage.IMPROVEMENT && visitedSetup -> inputPage = SurfacePage.SETUP
             else -> { inputPage = first; visitedSetup = false }
         }
     }
@@ -127,7 +121,6 @@ fun OnboardingScreen(
         step = index, totalSteps = total,
         canContinue = when {
             !surfaceStep -> needsPermission || state.canContinue
-            page == SurfacePage.IMPROVEMENT -> offer
             else -> state.surface != null
         },
         continueLabel = label, onBack = back,
@@ -135,7 +128,6 @@ fun OnboardingScreen(
             when {
                 needsPermission -> if (state.micDenied) onAppSettings() else onTry()
                 !surfaceStep -> onContinue()
-                page == SurfacePage.IMPROVEMENT -> onContinue()
                 page == SurfacePage.CHOICE && next != null -> {
                     visitedSetup = true
                     inputPage = SurfacePage.SETUP
@@ -144,7 +136,6 @@ fun OnboardingScreen(
                     systemAction == SurfaceSetup.DISABLE_SHORTCUT -> onAccessibility()
                 systemAction == SurfaceSetup.ENABLE_OTHER || systemAction == SurfaceSetup.ENABLE_GOVORUN -> onEnableKeyboard()
                 systemAction != null -> onSelectKeyboard()
-                offer -> inputPage = SurfacePage.IMPROVEMENT
                 else -> onContinue()
             }
         },
@@ -163,7 +154,7 @@ fun OnboardingScreen(
                     else if (state.micDenied) "В настройках приложения откройте «Разрешения» и разрешите доступ к микрофону."
                     else "Разрешите Говоруну использовать микрофон для диктовки.")
             } else TryStep(state, onTry, onAppSettings)
-            OnboardingStep.DICTATION_SURFACE -> DictationSurfaceStep(page, state, onSurface, improvementAction, onTryImprovement)
+            OnboardingStep.DICTATION_SURFACE -> DictationSurfaceStep(page, state, onSurface)
             OnboardingStep.ACCESSIBILITY -> AccessibilityStep(state, onAccessibility)
             OnboardingStep.BATTERY -> BatteryStep(state, onBattery)
             OnboardingStep.RECORDING_MODE -> RecordingModeStep(state.recordingMode, onRecordingMode)

@@ -5,17 +5,6 @@ import org.json.JSONObject
 
 /** Native lifetime and text buffer; release decisions come from the common module. */
 internal class TranscriptDeliverySession(val deferred: Boolean) {
-    var connection: com.govorun.lite.stylization.PreparedStylesConnection? = null
-    /** Inserted as recognized, without text improvement («Удержание — без улучшения текста»). */
-    var plain = false
-        private set
-
-    fun markPlain() {
-        plain = true
-        connection?.close()
-        connection = null
-    }
-    suspend fun deliver(block: suspend () -> Unit) { connection?.deliver(block) ?: block() }
     private var state: JSONObject? = null
     private var closed = false
     private var bridgeFailed = false
@@ -54,7 +43,6 @@ internal class TranscriptDeliverySession(val deferred: Boolean) {
     }
 
     fun discard() {
-        connection?.close()
         closed = true
         fragments.clear()
         fragmentCount = 0

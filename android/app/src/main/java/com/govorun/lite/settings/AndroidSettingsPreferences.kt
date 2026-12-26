@@ -1,7 +1,6 @@
 package com.govorun.lite.settings
 
 import android.content.Context
-import org.json.JSONObject
 import com.govorun.lite.model.settings.SettingsChange
 import com.govorun.lite.transcriber.OfflineTranscriber
 import com.govorun.lite.settings.SettingsPreferences
@@ -14,12 +13,6 @@ import com.govorun.lite.util.VoiceMarkerPrefs
 
 internal class AndroidSettingsPreferences(context: Context) : SettingsPreferences {
     private val context = context.applicationContext
-
-    override val stylizationEnabled: Boolean
-        get() = Prefs.isStylizationEnabled(context)
-
-    override fun disableStylization() = Prefs.setStylizationEnabled(context, false)
-
 
     override fun persist(change: SettingsChange) {
         when (change) {
@@ -34,22 +27,17 @@ internal class AndroidSettingsPreferences(context: Context) : SettingsPreference
             is SettingsChange.SetRecordingMode -> RecordingModePrefs.write(context, change.value)
             is SettingsChange.SetHaptics -> Prefs.setHapticsEnabled(context, change.enabled)
             is SettingsChange.SetVolumeKey -> VolumeKeyPrefs.setEnabled(context, change.enabled)
-            is SettingsChange.SetButtonHoldPlain -> RecordingModePrefs.setHoldPlain(context, change.plain)
-            is SettingsChange.SetVolumeHoldPlain -> RecordingModePrefs.setHoldPlain(context, change.plain)
             is SettingsChange.SetPositionLocked -> Prefs.setBubblePositionLocked(context, change.enabled)
             is SettingsChange.SetHeadsetMicrophone -> com.govorun.lite.util.MicrophonePrefs.setHeadset(context, change.enabled)
             is SettingsChange.SetPause -> Prefs.setPauseLength(context, change.value)
             is SettingsChange.SetVoiceMarkerMode -> VoiceMarkerPrefs.write(context, change.mode)
             is SettingsChange.SetHideInSearch -> Prefs.setHideInSearchEnabled(context, change.enabled)
-            is SettingsChange.SetBirdSelectionEdit -> Prefs.setBirdSelectionEdit(context, change.enabled)
             is SettingsChange.SetKeepScreenOn -> Prefs.setKeepScreenOnEnabled(context, change.enabled)
             is SettingsChange.SetCopyBirdDictationOnFailure -> BirdClipboardPreferences.setEnabled(context, change.enabled)
             is SettingsChange.SetRememberLastDictation ->
                 com.govorun.lite.service.LastDictation.setEnabled(context, change.enabled)
             is SettingsChange.SetModelUnloadMinutes -> OfflineTranscriber.setModelUnloadMinutes(context, change.minutes)
             is SettingsChange.SetAutoStop -> Prefs.setAutoStopMinutes(context, change.minutes)
-            is SettingsChange.SetNoNetworkInRoaming ->
-                com.govorun.lite.network.NetworkPolicy.setNoNetworkInRoaming(context, change.enabled)
         }
     }
 
@@ -62,10 +50,9 @@ internal class AndroidSettingsPreferences(context: Context) : SettingsPreference
         Prefs.clearBubbleEdgeMargin(context)
     }
 
-    override fun reset(defaults: JSONObject) {
+    override fun reset() {
         UiAppearancePrefs.reset(context)
         resetAppearance()
-        RecordingModePrefs.write(context, defaults.getString("recordingMode"))
         Prefs.setHapticsEnabled(context, false)
         Prefs.setHideInSearchEnabled(context, false)
         Prefs.resetBubbleY(context)
@@ -80,8 +67,6 @@ internal class AndroidSettingsPreferences(context: Context) : SettingsPreference
         com.govorun.lite.service.LastDictation.setEnabled(context, false)
         Prefs.setAutoStopMinutes(context, Prefs.AUTO_STOP_DEFAULT)
         OfflineTranscriber.setModelUnloadMinutes(context, 0)
-        Prefs.setStylizationEnabled(context, defaults.getBoolean("stylizationEnabled"))
-        Prefs.setStylizationStyle(context, defaults.getString("defaultStyle"))
-        Prefs.setStylizationCustomInstruction(context, "")
+        RecordingModePrefs.write(context, RecordingModePrefs.AFTER_PAUSE)
     }
 }

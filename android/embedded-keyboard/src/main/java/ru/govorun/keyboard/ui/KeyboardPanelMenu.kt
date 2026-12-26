@@ -16,9 +16,7 @@ import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.ScrollView
 import androidx.core.graphics.ColorUtils
-import com.product.ui.ProductTextStyleItem
 import com.product.ui.ProductTokens
-import com.product.ui.productTextStyleMenu
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import ru.govorun.keyboard.KeyboardGeometry
@@ -37,7 +35,6 @@ internal class KeyboardPanelMenu(private val context: Context, private val selec
                                  private val onVisibilityChanged: () -> Unit) {
     private var popup: PopupWindow? = null
     val visible get() = popup != null
-    private var showingEdit = false
     private data class Colors(val palette: Palette, val start: Int, val end: Int?) {
         val supportingText = palette.muted.takeIf {
             ColorUtils.calculateContrast(it, start) >= 4.5 &&
@@ -102,40 +99,11 @@ internal class KeyboardPanelMenu(private val context: Context, private val selec
             }
         }
         val content = ScrollView(context).apply { addView(rows) }
-        return showPopup(anchor, content, frame, width, colors, beside, edit = false)
-    }
-
-    fun showEdit(anchor: View, subtitle: CharSequence, items: List<ProductTextStyleItem>, beside: Boolean,
-                 title: CharSequence? = context.getText(R.string.keyboard_improve), edit: Boolean = true): Boolean {
-        if (!anchor.isAttachedToWindow || !anchor.isShown) return false
-        dismiss()
-        val colors = colors ?: return false
-        val palette = colors.palette
-        val density = context.resources.displayMetrics.density
-        fun dp(value: Int) = (value * density).roundToInt()
-        val frame = Rect().also(anchor::getWindowVisibleDisplayFrame).apply { inset(dp(8), dp(8)) }
-        val maxWidth = minOf((ProductTokens.Size.TextEditMenuWidth.value * density).roundToInt(), frame.width())
-        val width = if (title == null && subtitle.isEmpty() && items.isNotEmpty()) {
-            val paint = Paint().apply {
-                typeface = KeyboardTypography.interfaceTypeface(context)
-                textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16f, context.resources.displayMetrics)
-            }
-            (ceil(items.maxOf { paint.measureText(it.label.toString()) }).toInt() + dp(64)).coerceAtMost(maxWidth)
-        } else maxWidth
-        if (width <= 0 || frame.height() <= 0) return false
-        val content = productTextStyleMenu(
-            context, title, subtitle, items,
-            palette.text, colors.supportingText, palette.pressed, KeyboardTypography.interfaceTypeface(context),
-            checkIcon = { context.getDrawable(R.drawable.ic_done) },
-        ) { item ->
-            dismiss()
-            item.action()
-        }
-        return showPopup(anchor, content, frame, width, colors, beside, edit)
+        return showPopup(anchor, content, frame, width, colors, beside)
     }
 
     private fun showPopup(anchor: View, content: View, frame: Rect, width: Int, colors: Colors,
-                          beside: Boolean, edit: Boolean): Boolean {
+                          beside: Boolean): Boolean {
         val density = context.resources.displayMetrics.density
         val gap = (ProductTokens.Spacing.Md.value * density).roundToInt()
         val origin = IntArray(2).also(anchor::getLocationOnScreen)
@@ -182,19 +150,13 @@ internal class KeyboardPanelMenu(private val context: Context, private val selec
         window.setOnDismissListener {
             if (popup === window) {
                 popup = null
-                showingEdit = false
                 onVisibilityChanged()
             }
         }
         popup = window
-        showingEdit = edit
         window.showAtLocation(anchor, Gravity.TOP or Gravity.LEFT, x, y)
         onVisibilityChanged()
         return true
-    }
-
-    fun dismissEdit() {
-        if (showingEdit) dismiss()
     }
 
     fun dismiss() {

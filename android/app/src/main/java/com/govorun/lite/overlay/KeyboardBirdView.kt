@@ -24,9 +24,6 @@ internal class KeyboardBirdView(
     // The shallow bird silhouette needs slightly more space than the square toolbar glyphs.
     private val iconSize = 25.5f * glyphUnit
     private val bird = ContextCompat.getDrawable(context, R.drawable.ic_bird_24)?.mutate()
-    private val marks = BirdImprovementMarks(context)
-    private var selfHosted = false
-    private var automatic = false
     private val red = requireNotNull(BirdColors.preset(BirdColors.RED)).seed
     private var idleInk = Color.GRAY
     private var renderedBackground: Int? = null
@@ -43,9 +40,7 @@ internal class KeyboardBirdView(
     init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
 
     fun render(foreground: Int, background: Int, active: Boolean, listen: Boolean, failed: Boolean,
-        themedRecordingInk: Int?, automatic: Boolean = false, selfHosted: Boolean = false) {
-        this.selfHosted = selfHosted
-        this.automatic = automatic
+        themedRecordingInk: Int?) {
         if (failed && !this.failed && ValueAnimator.areAnimatorsEnabled()) failure.show()
         if (!failed && failure.isVisible()) failure.cancel()
         this.failed = failed
@@ -78,11 +73,6 @@ internal class KeyboardBirdView(
         // Grow toward the tail so the pulsing beak keeps its clearance from the badge.
         val growthOffset = size / 2 - iconSize.roundToInt() / 2
         drawDrawable(canvas, bird, x - 2.5f * glyphUnit - growthOffset, y + 1.5f * glyphUnit, size, displayedInk)
-        if (automatic) {
-            // The ghost has a flat lower edge. Clear the beak at the peak of its recording pulse.
-            val badgeOffset = if (selfHosted) 5f else 2.4f
-            drawImprovementMark(canvas, marks.forServer(selfHosted), x + badgeOffset * glyphUnit, y, toolbarSize, displayedInk)
-        }
         if (animate && isAttachedToWindow && isShown) postDelayed(nextPulseFrame, 32)
     }
 

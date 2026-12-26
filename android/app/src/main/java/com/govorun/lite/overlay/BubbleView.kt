@@ -10,7 +10,6 @@ import android.view.View
 import android.view.animation.PathInterpolator
 import androidx.core.content.ContextCompat
 import com.govorun.lite.R
-import com.govorun.lite.stylization.StylizationServerMode
 import com.govorun.lite.util.Prefs
 import kotlin.math.max
 
@@ -33,7 +32,6 @@ class BubbleView @JvmOverloads constructor(
         HOLD_RECORDING,
         CONFIRM_RECORDING,
         PROCESSING,
-        FALLBACK,
     }
 
     enum class Action {
@@ -58,26 +56,10 @@ class BubbleView @JvmOverloads constructor(
     private var animatedWidth = idleExtent.toFloat()
     private var transitionProgress = 1f
     private var transitionAnimator: ValueAnimator? = null
-    private val fallbackSignal = BubbleFallbackSignal(
-        invalidate = ::invalidate,
-        onFinished = { setPresentation(Presentation.IDLE, anchoredLeft) },
-    )
-
     private val birdIcon =
         ContextCompat.getDrawable(context, R.drawable.ic_bird_24)?.mutate()
     private val birdOutline =
         ContextCompat.getDrawable(context, R.drawable.ic_bird_outline_24)?.mutate()
-    private val improvementMarks = BirdImprovementMarks(context)
-    private var idleBadge: StylizationServerMode? = null
-    private var sessionBadge: StylizationServerMode? = null
-
-    internal fun setImprovementBadges(idle: StylizationServerMode?, session: StylizationServerMode?) {
-        if (idleBadge == idle && sessionBadge == session) return
-        idleBadge = idle
-        sessionBadge = session
-        invalidate()
-    }
-
     private val cancelIcon =
         ContextCompat.getDrawable(context, R.drawable.ic_close_24)?.mutate()
     private var activeAction = Action.NONE
@@ -98,7 +80,6 @@ class BubbleView @JvmOverloads constructor(
     fun setPresentation(next: Presentation, anchorOnLeft: Boolean = anchoredLeft) {
         anchoredLeft = anchorOnLeft
         // Keep the brief fallback visible after the recognition callback clears processing.
-        if (next == Presentation.IDLE && fallbackSignal.isVisible()) return
         if (presentation == next && animatedWidth.toInt() == targetWidth(next)) {
             invalidate()
             return
@@ -241,11 +222,6 @@ class BubbleView @JvmOverloads constructor(
         animations.setIdlePulse(pulse, presentation, bubbleSize)
     }
 
-    fun showStylizationFallback() {
-        setPresentation(Presentation.FALLBACK, anchoredLeft)
-        fallbackSignal.show()
-    }
-
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         setMeasuredDimension(windowExtent.coerceAtLeast(1), idleExtent)
     }
@@ -253,14 +229,12 @@ class BubbleView @JvmOverloads constructor(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val saveCount = canvas.save()
-        canvas.translate(fallbackSignal.offsetX(scaledDp(3f)), 0f)
         when (presentation) {
             Presentation.IDLE -> drawIdle(canvas)
             Presentation.LEGACY_RECORDING -> drawLegacyRecording(canvas)
             Presentation.HOLD_RECORDING -> drawContextual(canvas, ContextualContent.HOLD)
             Presentation.CONFIRM_RECORDING -> drawContextual(canvas, ContextualContent.CONFIRM)
             Presentation.PROCESSING -> drawContextual(canvas, ContextualContent.PROCESSING)
-            Presentation.FALLBACK -> drawContextual(canvas, ContextualContent.FALLBACK)
         }
         canvas.restoreToCount(saveCount)
     }
@@ -293,11 +267,6 @@ class BubbleView @JvmOverloads constructor(
         val colors = palette.birdIconColors(fill)
         colors.outline?.let { drawDrawable(canvas, birdOutline, x, y, iconSize, it) }
         drawDrawable(canvas, birdIcon, x, y, iconSize, colors.tint)
-        if (onboardingPresentation || presentation == Presentation.FALLBACK) return
-        val server = (if (presentation == Presentation.IDLE) idleBadge else sessionBadge) ?: return
-        val badge = improvementMarks.forServer(server == StylizationServerMode.SELF_HOSTED)
-        val side = bubbleSize / 2
-        drawImprovementMark(canvas, badge, x + side * .20f, y - side * .25f, side, colors.tint)
     }
 
     private fun drawContextual(canvas: Canvas, content: ContextualContent) {
@@ -323,7 +292,6 @@ class BubbleView @JvmOverloads constructor(
                 drawDrawable(canvas, cancelIcon, geometry.cancelX, geometry.centerY, scaledPx(20f), ink, progress)
             }
             ContextualContent.PROCESSING -> drawDots(canvas, geometry.dotsX, geometry.centerY, reveal = 1f, chasing = true)
-            ContextualContent.FALLBACK -> Unit
         }
     }
 
@@ -389,7 +357,6 @@ class BubbleView @JvmOverloads constructor(
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
         transitionAnimator?.cancel()
-        fallbackSignal.cancel()
         animations.cancelAll()
     }
 

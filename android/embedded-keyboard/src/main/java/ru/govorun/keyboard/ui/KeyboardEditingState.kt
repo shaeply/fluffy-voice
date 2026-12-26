@@ -3,64 +3,10 @@ package ru.govorun.keyboard.ui
 
 import ru.govorun.keyboard.suggestions.canUseSystemDictionary
 import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputConnection
-import android.view.inputmethod.SurroundingText
 import ru.govorun.keyboard.dictation.canRestoreDictation
 import ru.govorun.keyboard.dictation.canSwipeWhileFinishing
 import ru.govorun.keyboard.editor.*
 import ru.govorun.keyboard.*
-
-private fun KeyboardService.contextualEdit(): KeyboardContextualEdit {
-    when (toolEditState()) {
-        KeyboardEditState.WORKING -> return KeyboardContextualEdit.WORKING
-        KeyboardEditState.UNDO -> return KeyboardContextualEdit.UNDO
-        KeyboardEditState.REDO -> return KeyboardContextualEdit.REDO
-        else -> Unit
-    }
-    if (!defaultEditAvailable()) return KeyboardContextualEdit.NONE
-    return when {
-        editing.selection != null -> if (textImprovement.value.eligibleSelection(keyboardEditMinimumForRoute()))
-            KeyboardContextualEdit.SELECTED else KeyboardContextualEdit.NONE
-        dictatedEditCaret() != null -> KeyboardContextualEdit.TYPED
-        editing.paragraphCaret != null -> KeyboardContextualEdit.TYPED
-        else -> KeyboardContextualEdit.NONE
-    }
-}
-
-private fun KeyboardService.dictatedEditCaret() = if (textImprovement.isInitialized())
-    textImprovement.value.insertionCaret(keyboardEditMinimumForRoute()) else null
-
-internal fun KeyboardService.startManualEdit() {
-    if (!textImprovement.isInitialized()) return
-    textImprovement.value.clearInsertion()
-    if (textImprovement.value.state == KeyboardEditState.READY) return
-    editing.clearTypingOffer()
-    resetTextImprovement()
-}
-
-internal fun KeyboardService.noteManualEdit(value: String, connection: InputConnection) {
-    val changed = editing.noteKey(value, defaultEditAvailable()) {
-        backspace.ownedCaret(connection) ?: readTypingCaret(connection)
-    }
-    if (changed) refreshBar()
-}
-
-internal fun readTypingCaret(connection: InputConnection): Int? =
-    editorSelection(connection)?.let { (start, end) -> end.takeIf { start == end } }
-
-internal fun KeyboardService.continueTypingEdit(delta: Int, caret: Int?) {
-    if (!editing.hasManualInput || !defaultEditAvailable()) return
-    if (editing.recordTypedEdit(delta, caret)) refreshBar()
-    pendingTypedSuggestions = false
-    reviseWord = false
-    scheduleTypedRefresh()
-}
-
-internal fun KeyboardService.scheduleTypedRefresh() {
-    if (!pendingTypedSuggestions && !wantsTypingEditSnapshot() && !backspace.needsRapidConfirmation) return
-    main.removeCallbacks(refreshTyped)
-    main.postDelayed(refreshTyped, 60)
-}
 
 internal fun KeyboardService.restoreSelectionForTextEdit(info: EditorInfo?) {
     if (privateMode || !isKeyboardToolTextField(info)) return
@@ -70,18 +16,27 @@ internal fun KeyboardService.restoreSelectionForTextEdit(info: EditorInfo?) {
 }
 
 internal fun KeyboardService.observeSelectionForTextEdit(start: Int, end: Int): Boolean {
-    return editing.observeSelection(start, end) { currentInputConnection?.let(EditorOps::position) }
+    return editing.observeSelection(start, end)
 }
 
-internal fun KeyboardService.wantsTypingEditSnapshot(): Boolean = !gestures.movingCursor && gestures.activeDeleteRepeat == null &&
-    editing.selection == null && defaultEditAvailable()
+/** Manual input tracking existed for edit offers; the offers are gone, actions stay no-ops. */
+internal fun KeyboardService.startManualEdit() {
+}
 
-internal fun KeyboardService.observeTypedParagraph(around: SurroundingText?) {
-    val caret = around?.let {
-        KeyboardTextImprovement.paragraphCaretForCorrection(it, keyboardEditMinimumForRoute(),
-            minOf(keyboardEditMaximumCharacters, MAX_KEYBOARD_PARAGRAPH_EDIT))
-    }
-    if (editing.showParagraph(caret)) refreshBar()
+internal fun KeyboardService.noteManualEdit(value: String, connection: android.view.inputmethod.InputConnection) {
+    editing.noteKey()
+}
+
+internal fun KeyboardService.continueTypingEdit(delta: Int, caret: Int?) {
+}
+
+internal fun KeyboardService.scheduleTypedRefresh() {
+    if (!pendingTypedSuggestions && !backspace.needsRapidConfirmation) return
+    main.removeCallbacks(refreshTyped)
+    main.postDelayed(refreshTyped, 60)
+}
+
+internal fun KeyboardService.observeTypedParagraph(around: android.view.inputmethod.SurroundingText?) {
 }
 
 internal fun KeyboardService.refreshBar() {
@@ -99,11 +54,10 @@ internal fun KeyboardService.refreshBar() {
     val show = Appearance.prefs(this).getBoolean(KeyboardPreferences.SUGGESTIONS, true)
     syncClipboard(p)
     header.setLocalAction(editorAction)
-    header.editMode = contextualEdit()
     header.inlineAutofill.show(inlineAutofillSuggestions)
     val recovery = (RecoveryText.text.isNotEmpty() || canRestoreDictation()) && !password
     val canShowDictionaryAction = show && visible && !surface.compact && !surface.numeric && !surface.emoji &&
-        canUseSystemDictionary() && !voice.active && !recovery && header.editMode != KeyboardContextualEdit.SELECTED
+        canUseSystemDictionary() && !voice.active && !recovery
     val dictionaryWord = suggestions.offer.dictionaryWord?.takeIf { canShowDictionaryAction && it.revision == revision }
     if (canShowDictionaryAction &&
         Appearance.prefs(this).getBoolean(KeyboardPreferences.TYPED_SUGGESTIONS, true) &&

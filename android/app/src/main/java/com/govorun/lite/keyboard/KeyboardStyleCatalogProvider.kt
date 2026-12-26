@@ -11,7 +11,6 @@ import android.os.Bundle
 import android.os.Process
 import com.govorun.lite.LiteApp
 import com.govorun.lite.overlay.KeyboardBirdPreferences
-import com.govorun.lite.stylization.ManualTextStyles
 import com.govorun.lite.transcriber.DictionaryRuleEditor
 import com.govorun.lite.model.settings.UiThemeMode
 import com.govorun.lite.util.UiAppearance
@@ -39,7 +38,6 @@ class KeyboardStyleCatalogProvider : ContentProvider() {
                 }
             }
             READ -> Bundle().apply {
-                putStyles(keyboardEditingStyles(context), ManualTextStyles.usesOwnServer(context))
                 putBoolean(BIRD_ON_LEFT, KeyboardBirdPreferences.onLeft(context))
             }
             SET_BIRD_SIDE -> {
@@ -92,7 +90,7 @@ class KeyboardStyleCatalogProvider : ContentProvider() {
 
         internal fun read(context: Context): KeyboardToolbarSnapshot? =
             context.contentResolver.call(uri(context), READ, null, null)?.let {
-                KeyboardToolbarSnapshot(it.readStyles(), it.getBoolean(BIRD_ON_LEFT), it.getBoolean("selfHostedStyles"))
+                KeyboardToolbarSnapshot(it.getBoolean(BIRD_ON_LEFT))
             }
 
         internal fun addDictationTerm(context: Context, term: String): DictationTermResult =

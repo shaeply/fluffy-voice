@@ -13,7 +13,6 @@ import android.widget.*
 import androidx.core.graphics.ColorUtils
 import com.product.ui.ProductNotice
 import kotlin.math.roundToInt
-import ru.govorun.keyboard.editor.KeyboardContextualEdit
 import ru.govorun.keyboard.*
 import ru.govorun.keyboard.KeyboardHeader.CompactDrop
 import ru.govorun.keyboard.R
@@ -22,12 +21,10 @@ internal fun KeyboardHeader.updateVoiceControls() {
     val rail = active || recordingBar.dropAnimating
     val showRecordingControls = rail &&
         (phase != VoicePhase.PROCESSING || recordingBar.cancelAnimating)
-    val selection = hasTextSelection()
-    val compactRestore = !rail && !selection && canRestore()
+    val compactRestore = !rail && canRestore()
     if (floatingDock.movable) {
-        val busy = rail || tools.editState() == KeyboardEditState.WORKING
-        val newAction = (selection && !floatingSelection) || (compactRestore && !floatingRestore)
-        floatingSelection = selection
+        val busy = rail
+        val newAction = compactRestore && !floatingRestore
         floatingRestore = compactRestore
         if (busy || newAction) floatingDock.setCollapsed(false)
         if (busy != keepFloatingOpen || newAction) {
@@ -36,7 +33,6 @@ internal fun KeyboardHeader.updateVoiceControls() {
         }
     }
     val expanded = !floatingDock.collapsed
-    if (rail) panelMenu.dismissEdit()
     recordingBar.visibility = if (rail) VISIBLE else GONE
     val full = !floating && !compactMode
     val hasCommands = commandBar.hasCommands
@@ -48,20 +44,15 @@ internal fun KeyboardHeader.updateVoiceControls() {
     val showAutofill = !floating && !rail && !recovering && !showCommands && inlineAutofill.populated
     inlineAutofill.visibility = if (showAutofill) VISIBLE else GONE
     val showLocalAction = !floating && !rail && !showAutofill && !showCommands
-    val showSelectedEdit = showLocalAction && selection
-    val hasEditHistory = editMode == KeyboardContextualEdit.UNDO || editMode == KeyboardContextualEdit.REDO
-    val showRestore = if (compactMode) compactRestore && !hasEditHistory else showLocalAction && !showSelectedEdit && localAction?.restore == true
-    val showAlias = showLocalAction && !showSelectedEdit && full && localAction?.restore == false
+    val showRestore = if (compactMode) compactRestore else showLocalAction && localAction?.restore == true
+    val showAlias = showLocalAction && full && localAction?.restore == false
     aliasSuggestion.visibility = if (showAlias) VISIBLE else GONE
     restoreButton.visibility = if (expanded && showRestore) VISIBLE else GONE
     if (showRestore) restoreButton.contentDescription = localAction?.takeIf { it.restore }?.label ?: "Вернуть текст"
-    val showContextualEdit = !full || editMode != KeyboardContextualEdit.NONE
-    val showEdit = showContextualEdit && expanded && !showRecordingControls && !showRestore && (!showCommands || hasEditHistory)
-    compactEditButton.visibility = if (showEdit) VISIBLE else GONE
     commandBar.visibility = if (showCommands) VISIBLE else GONE
     buttonStyle?.first?.let { commandBar.update(full && !rail, it) }
     candidateStrip.visibility = when {
-        !full || rail || showAutofill || showCommands || showAlias || showRestore || showSelectedEdit -> GONE
+        !full || rail || showAutofill || showCommands || showAlias || showRestore -> GONE
         suggestions.populated -> VISIBLE
         else -> INVISIBLE
     }
@@ -111,10 +102,6 @@ internal fun KeyboardHeader.updateVoiceControls() {
     microphone.setLiveVoiceStatus(microphoneStatus.takeIf { phase != VoicePhase.PROCESSING && microphone.visibility == VISIBLE })
     compactProgress.setLiveVoiceStatus(voiceStatus.takeIf { compactProcessing })
     cancelButton.setLiveVoiceStatus(voiceStatus.takeIf { phase == VoicePhase.PROCESSING && cancelButton.isShown })
-    if (pendingStylingFailure && !active && !recordingBar.dropAnimating) {
-        pendingStylingFailure = false
-        signalDictationStylingFailure()
-    }
 }
 
 internal fun KeyboardHeader.updateCancelCue() {
@@ -143,7 +130,6 @@ internal fun KeyboardHeader.setFloatingDock(enabled: Boolean, movable: Boolean, 
     if (!movable) {
         timer.removeCallbacks(collapseFloating)
         keepFloatingOpen = false
-        floatingSelection = false
         floatingRestore = false
     }
     expandDown = null

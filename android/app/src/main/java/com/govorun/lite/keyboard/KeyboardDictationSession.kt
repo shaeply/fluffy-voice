@@ -8,30 +8,16 @@ import android.os.SystemClock
 import android.view.inputmethod.EditorInfo
 import com.govorun.lite.R
 import com.govorun.lite.BuildConfig
-import com.govorun.lite.account.GovorunAccountRepository
-import com.govorun.lite.account.officialStylizationActive
 import com.govorun.lite.model.GigaAmModel
-import com.govorun.lite.model.stylization.StylizationInputMode
-import com.govorun.lite.model.stylization.StylizationFallbackReason
 import com.govorun.lite.service.InputFieldFilter
 import com.govorun.lite.service.LastDictation
 import com.govorun.lite.service.RecordingLimitController
 import com.govorun.lite.service.RecordingSpeechGrace
 import com.govorun.lite.service.StreamingVoiceMarker
-import com.govorun.lite.service.createStylizedTextDelivery
 import com.govorun.lite.service.shouldKeepDictationScreenOn
+import com.govorun.lite.shared.SharedDictationDelivery
 import com.govorun.lite.stats.AndroidStatsRecorder
 import com.govorun.lite.stats.StatsStore
-import com.govorun.lite.stylization.DiagnosticAttempt
-import com.govorun.lite.stylization.PreparedStylesConnection
-import com.govorun.lite.stylization.StylizationStylePreferences
-import com.govorun.lite.stylization.ManualTextStyles
-import com.govorun.lite.stylization.StylizationCoordinator
-import com.govorun.lite.stylization.StylizationDiagnosticOutcome
-import com.govorun.lite.stylization.StylizationDiagnosticReason
-import com.govorun.lite.stylization.StylizationDiagnosticState
-import com.govorun.lite.stylization.StylizationServerMode
-import com.govorun.lite.stylization.StylizationServerPreferences
 import com.govorun.lite.transcriber.Dictionary
 import com.govorun.lite.transcriber.OfflineTranscriber
 import com.govorun.lite.transcriber.PendingMicrophoneCapture
@@ -53,7 +39,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import ru.govorun.keyboard.DictationInsertionKind
-import ru.govorun.keyboard.DICTATION_STYLE_OFF
 import ru.govorun.keyboard.DictationTrigger
 import ru.govorun.keyboard.KeyboardDictationHaptic
 import ru.govorun.keyboard.VoicePhase
@@ -62,7 +47,7 @@ import ru.govorun.keyboard.VoicePhase
 internal class KeyboardDictationSession(
     private val context: Context,
     private val stats: AndroidStatsRecorder,
-    private val render: (VoicePhase, String, Boolean, Boolean, Boolean) -> Unit,
+    private val render: (VoicePhase, String, Boolean) -> Unit,
     private val insert: suspend (Long, String, DictationInsertionKind, String?) -> Boolean,
     private val speech: (Boolean) -> Unit = {},
     private val haptic: (KeyboardDictationHaptic) -> Unit,
@@ -74,7 +59,6 @@ internal class KeyboardDictationSession(
         context, stopRecording = { stop() }, showNotice = { notice(context.getString(it)) },
         warningFeedback = { haptic(KeyboardDictationHaptic.CONFIRM) },
     )
-    private val coordinator by lazy { StylizationCoordinator(context) }
     private var preparedEditor: Long? = null
     private var current: KeyboardDictationCapture? = null
     private var status = "Готово"
@@ -102,7 +86,7 @@ internal class KeyboardDictationSession(
     }
 
     fun start(editor: Long, target: EditorInfo, source: ParcelFileDescriptor?,
-              trigger: DictationTrigger, style: String?) {
+              trigger: DictationTrigger) {
         if (active) {
             source?.close()
             return
@@ -117,22 +101,14 @@ internal class KeyboardDictationSession(
         }
         val privateField = target.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0 ||
             ru.govorun.keyboard.isKeyboardLookup(target)
-        val allowRecordedStyle = source != null && reader?.allowStyles == true
-        val styleEligible = allowsAutomaticStyle(context, target, StylizationStylePreferences.autoImprovementExclusions(context))
-        val explicitStyle = style?.takeIf { id ->
-            id != DICTATION_STYLE_OFF && styleEligible && (source == null || allowRecordedStyle) && validStyle(id)
-        }
         val mode = when {
-            trigger != DictationTrigger.TAP -> StylizationInputMode.HOLD
-            explicitStyle != null || source != null || RecordingModePrefs.read(context) == RecordingModePrefs.REPEAT_TAP ->
-                StylizationInputMode.CONFIRM
-            else -> StylizationInputMode.AUTO
+            trigger != DictationTrigger.TAP -> DictationInputMode.HOLD
+            source != null || RecordingModePrefs.read(context) == RecordingModePrefs.REPEAT_TAP ->
+                DictationInputMode.CONFIRM
+            else -> DictationInputMode.AUTO
         }
-        val session = KeyboardDictationCapture(editor, com.govorun.lite.stylization.DictationAppRules.target(context, target), mode, privateField,
-            StreamingVoiceMarker(VoiceMarkerPrefs.deliveryMarker(context)), styleEligible && source == null, explicitStyle)
-        if (!styleEligible || privateField || (source != null && !allowRecordedStyle) || style == DICTATION_STYLE_OFF) {
-            session.transcript.markPlain()
-        }
+        val session = KeyboardDictationCapture(editor, mode, privateField,
+            StreamingVoiceMarker(VoiceMarkerPrefs.deliveryMarker(context)))
         current = session
         if (source != null && reader != null) {
             discardPreparation()
@@ -231,31 +207,16 @@ internal class KeyboardDictationSession(
     private fun signalRecordingStarted(session: KeyboardDictationCapture) {
         haptic(KeyboardDictationHaptic.START)
         show(VoicePhase.LISTENING, "Слушаю…")
-        val official = !session.transcript.plain && officialStylizationActive(context)
-        if (!session.streaming && !session.transcript.plain) {
-            session.transcript.connection = PreparedStylesConnection(scope)
-            if (official) scope.launch(Dispatchers.IO) {
-                GovorunAccountRepository.prepareOfficialStylePassesForUpcomingDictation()
-            }
-        }
         limit.arm(
-            officialReady = official,
+            officialReady = false,
             streaming = session.streaming,
-            selfHosted = StylizationServerPreferences.mode(context) == StylizationServerMode.SELF_HOSTED,
+            selfHosted = false,
             keepScreenOn = Prefs.isKeepScreenOnEnabled(context),
             fallbackMinutes = Prefs.getAutoStopMinutes(context),
         )
     }
 
-    private fun validStyle(id: String) = id == ManualTextStyles.DICTATION || keyboardEditingStyles(context).any { it.id == id }
-
-    fun setStyle(style: String) {
-        val session = current ?: return
-        if ((!capturing && phase != VoicePhase.CONNECTING) || !session.canChangeStyle) return
-        if (style == DICTATION_STYLE_OFF || validStyle(style)) session.style = style
-    }
-
-    fun stop(improve: Boolean = false) {
+    fun stop() {
         discardPreparation()
         val session = current ?: return
         if (!capturing && phase != VoicePhase.CONNECTING) {
@@ -267,7 +228,6 @@ internal class KeyboardDictationSession(
             finish(session, VoicePhase.READY, "Отменено")
             return
         }
-        session.improveOnRelease = improve && session.canChangeStyle && !session.privateField
         session.startup?.cancel()
         limit.cancel()
         session.timing?.release()
@@ -326,53 +286,25 @@ internal class KeyboardDictationSession(
                 val suffixKind = if (session.insertedStreamingText) DictationInsertionKind.SUFFIX
                 else DictationInsertionKind.UNTRACKED
                 stream(session, session.marker.suffix(true), suffixKind)
-                if (current === session && session.timing != null) DiagnosticAttempt.collect(context) {
-                    session.timing.recordStreaming(session.streamingRecognitionMillis, session.streamingInsertionNanos / 1_000_000)
-                    if (session.streamingInsertionFailed) DiagnosticAttempt.current?.record(StylizationDiagnosticState(
-                        StylizationDiagnosticOutcome.FALLBACK, StylizationDiagnosticReason.INSERTION_FAILED,
-                    ))
-                }
             } else if (finalText != null) {
                 deliverParagraph(session, finalText)
             }
         } finally {
-            val status = when {
-                !hadText -> "Речь не распознана"
-                session.fallback -> context.getString(R.string.stylization_fallback_processing_unavailable)
-                else -> "Готово"
-            }
-            finish(session, VoicePhase.READY, status, session.stylingNotApplied)
+            val status = if (hadText) "Готово" else "Речь не распознана"
+            finish(session, VoicePhase.READY, status)
         }
     }
 
     private suspend fun deliverParagraph(session: KeyboardDictationCapture, text: String) {
-        val style = session.style?.takeUnless { it == DICTATION_STYLE_OFF }
-            ?: ManualTextStyles.DICTATION.takeIf { session.improveOnRelease }
-        val plain = style == null && (session.transcript.plain || session.style == DICTATION_STYLE_OFF)
-        val delivery = createStylizedTextDelivery(
-            context = context,
-            process = { text, mode, _ ->
-                if (style != null) coordinator.processDictationOverride(text, style, session.rulePackage)
-                else coordinator.processAutomaticDictation(text, mode, session.rulePackage)
-            },
-            insert = { deliver(session, it) },
-            insertImproved = { revised, original -> deliver(session, revised, original = original) },
-            reportClientOutcome = { pass, outcome, latency ->
-                scope.launch(Dispatchers.IO) { coordinator.reportClientOutcome(pass, outcome, latency) }
-            },
-            showFallback = { session.fallback = true },
-            remember = { text, original, applied -> LastDictation.remember(context, text, original ?: text, applied) },
-            canRemember = { current === session && !session.privateField },
-            onDelivered = { result ->
-                session.stylingNotApplied = result.usedFallback &&
-                    result.fallbackReason != StylizationFallbackReason.NO_CHANGE
-            },
-        )
-        session.transcript.deliver {
-            delivery.deliver(text, session.mode, appendVoiceMarker = true,
-                plain = plain,
-                timing = session.timing)
-        }
+        val original = Dictionary.applyReplacements(context, text)
+        if (original.isEmpty()) return
+        session.timing?.process(original.length)
+        val plan = SharedDictationDelivery.prepare(original, original,
+            VoiceMarkerPrefs.deliveryMarker(context), fallback = false, hasOutcomePass = false, latencyKnown = false)
+        session.timing?.result(plan.text.length)
+        if (!plan.insert) return
+        val inserted = deliver(session, plan.text)
+        if (inserted && !session.privateField) LastDictation.remember(context, plan.text)
     }
 
     private suspend fun stream(session: KeyboardDictationCapture, text: String?, kind: DictationInsertionKind = DictationInsertionKind.FRAGMENT) {
@@ -429,30 +361,30 @@ internal class KeyboardDictationSession(
         }
     }
 
-    private fun finish(session: KeyboardDictationCapture, next: VoicePhase, message: String, stylingNotApplied: Boolean = false) {
+    private fun finish(session: KeyboardDictationCapture, next: VoicePhase, message: String) {
         if (current !== session) return
         current = null
         session.startup?.cancel()
         limit.cancel()
         session.transcript.discard()
-        show(next, message, stylingNotApplied)
+        show(next, message)
         speechGrace.reset()
     }
 
-    private fun show(next: VoicePhase, message: String, stylingNotApplied: Boolean = false) {
+    private fun show(next: VoicePhase, message: String) {
         phase = next
         status = message
-        updateScreen(stylingNotApplied)
+        updateScreen()
     }
 
-    private fun updateScreen(stylingNotApplied: Boolean = false) {
+    private fun updateScreen() {
         val keep = shouldKeepDictationScreenOn(
             context,
             recording = capturing,
             processing = phase == VoicePhase.PROCESSING && current?.streaming == false,
             speechActive = speechActive,
         )
-        render(phase, status, keep, current?.canChangeStyle == true, stylingNotApplied)
+        render(phase, status, keep)
     }
 
     private companion object {

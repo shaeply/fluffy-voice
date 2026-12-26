@@ -21,17 +21,9 @@ interface EmbeddedVoiceProvider {
     fun openKeyboardPanelSettings(context: Context)
     fun openDictationControls(context: Context)
     fun openGovorun(context: Context)
-    fun openKeyboardEditAccess(context: Context, subscription: Boolean)
     val keyboardControlsOnLeft: Boolean get() = false
     fun compactKeyboardOnVolumeHold(): Boolean
-    val keyboardEditMinimumCharacters: Int
-    val keyboardEditMaximumCharacters: Int
-    val keyboardSmartEditsAvailable: Boolean
-    val keyboardEditNetworkBlock: String? get() = null
-    val keyboardEditNeedsSubscription: Boolean get() = false
-    fun keyboardEditStyles(): List<KeyboardEditStyle> = emptyList()
-    val keyboardUsesOwnServer: Boolean get() = keyboardEditStyles().firstOrNull()?.selfHosted == true
-    suspend fun keyboardToolbarSettings() = KeyboardToolbarSnapshot(keyboardEditStyles(), keyboardControlsOnLeft, keyboardUsesOwnServer)
+    suspend fun keyboardToolbarSettings() = KeyboardToolbarSnapshot(keyboardControlsOnLeft)
     suspend fun setKeyboardControlsOnLeft(onLeft: Boolean): Boolean
     /** Called off the IME thread with an explicitly selected term. */
     fun addDictationTerm(term: String): DictationTermResult = DictationTermResult.FAILED
@@ -51,7 +43,6 @@ interface KeyboardVoiceEditor {
     fun isRecordingEditor(editor: Long): Boolean
     fun beginDictationEditSession()
     fun rememberDeliveredEdit(editor: Long, text: String, original: String)
-    fun signalDictationStylingFailure()
 }
 
 class PreparedVolumeHold(val start: () -> (() -> Unit)?, val discard: () -> Unit)
@@ -77,7 +68,7 @@ interface EmbeddedBird {
     val view: View
     val onLeft: Boolean
     val displayedInk: Int
-    fun render(phase: VoicePhase, foreground: Int, background: Int, themedRecordingInk: Int?, automatic: Boolean = false)
+    fun render(phase: VoicePhase, foreground: Int, background: Int, themedRecordingInk: Int?)
 }
 
 interface EmbeddedVoice : AutoCloseable {
@@ -89,32 +80,14 @@ interface EmbeddedVoice : AutoCloseable {
     fun prepare(editor: Long)
     fun discardPreparation()
     fun start(editor: Long, fixture: ByteArray? = null, trigger: DictationTrigger = DictationTrigger.TAP)
-    val dictationStylingEnabled: Boolean? get() = null
-    val displayedDictationStyling: Boolean? get() = dictationStylingEnabled
-    val dictationStyleBlock: String? get() = null
-    fun toggleDictationStyling(): Boolean = false
-    val dictationStyleName: String? get() = null
     val canEditRecordingField: Boolean get() = capturing || phase == VoicePhase.CONNECTING
-    fun stop(improve: Boolean = false)
+    fun stop()
     fun cancel()
-    fun improve(text: String, editor: EditorInfo, style: String?,
-                completed: (TextImprovementResult) -> Boolean): (() -> Unit)? = null
 }
 
-enum class TextImprovementStatus { OK, UNCHANGED, UNAVAILABLE, FAILED, TOO_SHORT, DISABLED_APP, TOO_LONG }
-data class KeyboardToolbarSnapshot(val styles: List<KeyboardEditStyle>, val birdOnLeft: Boolean,
-                                   val selfHosted: Boolean = styles.firstOrNull()?.selfHosted == true)
-
-data class KeyboardEditStyle(val id: String, val name: String, val selfHosted: Boolean = false) {
-    companion object {
-        const val MINIMAL = "proofread"
-        const val DICTATION = "dictation:current"
-    }
-}
-data class TextImprovementResult(val status: TextImprovementStatus, val text: String? = null)
+data class KeyboardToolbarSnapshot(val birdOnLeft: Boolean)
 
 enum class DictationTrigger { TAP, SCREEN_HOLD, VOLUME_HOLD }
-const val DICTATION_STYLE_OFF = "off"
 
 // Keep the first two values compatible with the previous AIDL completion flag.
 enum class DictationInsertionKind { FRAGMENT, FINAL, SUFFIX, UNTRACKED }

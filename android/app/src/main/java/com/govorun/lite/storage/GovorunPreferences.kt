@@ -3,8 +3,9 @@ package com.govorun.lite.storage
 import android.content.Context
 import android.content.SharedPreferences
 import com.govorun.lite.diagnostics.LifecycleDiagnosticReason
+import com.govorun.lite.diagnostics.LifecycleJournal
 import com.govorun.lite.shared.SharedDocumentsNative
-import com.govorun.lite.stylization.LocalDiagnosticJournal
+
 import java.util.WeakHashMap
 import java.util.concurrent.Executors
 import org.json.JSONArray
@@ -88,7 +89,7 @@ internal object GovorunPreferences {
                 else -> return
             }
             // Recorded later: the journal itself lives in the base being opened.
-            writer.execute { LocalDiagnosticJournal.record(context, reason) }
+            writer.execute { LifecycleJournal.record(context, reason) }
         }
 
         fun legacy(file: String): String = encode(context.getSharedPreferences(file, Context.MODE_PRIVATE).all)

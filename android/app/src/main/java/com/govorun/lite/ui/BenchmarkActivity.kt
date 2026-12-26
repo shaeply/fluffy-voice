@@ -37,7 +37,7 @@ import java.security.MessageDigest
 import com.govorun.lite.BuildConfig
 import com.govorun.lite.transcriber.RecognitionSessionCoordinator
 import com.govorun.lite.diagnostics.LifecycleDiagnosticReason
-import com.govorun.lite.stylization.LocalDiagnosticJournal
+import com.govorun.lite.diagnostics.LifecycleJournal
 import com.govorun.lite.ui.benchmark.RecognitionDiagnosticReport
 
 class BenchmarkActivity : ComponentActivity() {
@@ -86,7 +86,7 @@ class BenchmarkActivity : ComponentActivity() {
             try {
                 val result = withContext(Dispatchers.Default) { executeBenchmark() }
                 reportState = "done"; showResult(result)
-                LocalDiagnosticJournal.record(this@BenchmarkActivity, LifecycleDiagnosticReason.CHECK_COMPLETED)
+                LifecycleJournal.record(this@BenchmarkActivity, LifecycleDiagnosticReason.CHECK_COMPLETED)
             } catch (_: CancellationException) {
                 reportState = "cancelled"; state = state.copy(running = false, error = "Проверка отменена")
             } catch (error: Throwable) {
@@ -97,7 +97,7 @@ class BenchmarkActivity : ComponentActivity() {
                     "model" -> LifecycleDiagnosticReason.CHECK_MODEL_FAILED
                     else -> LifecycleDiagnosticReason.CHECK_RECOGNITION_FAILED
                 }
-                LocalDiagnosticJournal.record(this@BenchmarkActivity, reason)
+                LifecycleJournal.record(this@BenchmarkActivity, reason)
                 state = state.copy(running = false, error = "Проверка не завершена. Подробности — в отчёте.")
             } finally {
                 coordinator.release(lease)

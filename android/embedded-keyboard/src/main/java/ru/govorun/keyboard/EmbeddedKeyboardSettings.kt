@@ -54,7 +54,7 @@ class SetupActivity : ComponentActivity() {
         THEME("Тема", PhosphorIcons.Regular.Palette),
         SOUND("Звук и вибрация", PhosphorIcons.Regular.SpeakerHigh),
         KEYS("Клавиши и эмодзи", PhosphorIcons.Regular.Keyboard),
-        INPUT("Набор текста", PhosphorIcons.Regular.TextAa, "Автоисправление, подсказки и улучшение текста"),
+        INPUT("Набор текста", PhosphorIcons.Regular.TextAa, "Автоисправление и подсказки"),
         GESTURES("Жесты", PhosphorIcons.Regular.HandSwipeLeft, "Набор свайпом, курсор и голосовая панель"),
         TOOLBAR("Панель клавиатуры", PhosphorIcons.Regular.SquaresFour, "Инструменты, поиск, плавающий режим"),
         PERSONAL("Персонализация", PhosphorIcons.Regular.BookOpenText, "Личные подсказки клавиатуры и автозаполнение"),
@@ -158,20 +158,12 @@ class SetupActivity : ComponentActivity() {
                 else -> null
             }
         }
-        var editedShortcut by remember { mutableStateOf<KeyboardStyleShortcut?>(null) }
         val sectionState = rememberSaveableStateHolder()
         var showingGestures by rememberSaveable(navigationRequest, route) { mutableStateOf(false) }
         if (showingGestures) {
             val close = { showingGestures = false }
             BackHandler(onBack = close)
             KeyboardGestureExamples(onBack = close)
-            return
-        }
-        editedShortcut?.let { shortcut ->
-            KeyboardShortcutEditorScreen(shortcut, Appearance.palette(this), onBack = { editedShortcut = null }) { next ->
-                save { KeyboardEditingStyles.saveShortcut(this, next) }
-                editedShortcut = null
-            }
             return
         }
         sectionState.SaveableStateProvider("keyboard-settings") {
@@ -202,7 +194,7 @@ class SetupActivity : ComponentActivity() {
                                     Section.SOUND -> KeyboardSoundSettings(
                                         values.sound, values.vibration, values.dictationVibration, values.vibrationBlock, ::save,
                                     )
-                                    Section.TOOLBAR -> toolbar(values) { editedShortcut = it }
+                                    Section.TOOLBAR -> toolbar(values)
                                     Section.THEME -> KeyboardThemePicker(values.mode, values.color, values.borders,
                                         values.haze, provider.keyboardControlsOnLeft, ::save)
                                     else -> input(values, section, { showingGestures = true }) { route = it.name }
@@ -231,9 +223,9 @@ class SetupActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun toolbar(values: Options, onEditShortcut: (KeyboardStyleShortcut) -> Unit) {
+    private fun toolbar(values: Options) {
         var floatingExpanded by rememberSaveable { mutableStateOf(false) }
-        KeyboardToolbarSettings(prefs, provider, onEditShortcut)
+        KeyboardToolbarSettings(prefs, provider)
         group("Голосовая панель") {
             SettingsSwitchRow(title = stringResource(R.string.keyboard_compact_in_landscape),
                 summary = stringResource(R.string.keyboard_compact_in_landscape_summary),

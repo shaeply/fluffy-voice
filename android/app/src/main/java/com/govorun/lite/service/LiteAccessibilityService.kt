@@ -13,16 +13,13 @@ import android.view.accessibility.AccessibilityEvent
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import com.govorun.lite.R
-import com.govorun.lite.account.GovorunAccountRepository
-import com.govorun.lite.account.officialStylizationActive
 import com.govorun.lite.diagnostics.AppLifecycleDiagnostics
 import com.govorun.lite.diagnostics.LifecycleDiagnosticReason
-import com.govorun.lite.stylization.LocalDiagnosticJournal
+import com.govorun.lite.diagnostics.LifecycleJournal
 import java.util.concurrent.atomic.AtomicBoolean
 import com.govorun.lite.model.GigaAmModel
 import com.govorun.lite.stats.AndroidStatsRecorder
 import com.govorun.lite.stats.StatsStore
-import com.govorun.lite.stylization.StylizationCoordinator
 import com.govorun.lite.transcriber.OfflineTranscriber
 import com.govorun.lite.transcriber.PendingMicrophoneCapture
 import com.govorun.lite.transcriber.VadRecorder
@@ -42,7 +39,7 @@ import kotlinx.coroutines.launch
 /**
  * Accessibility dictation service shown while the IME is visible. Legacy
  * mode inserts pause-split local recognition immediately. Contextual tap and
- * hold modes collect those fragments, then stylize and insert the complete
+ * hold modes collect those fragments, then insert the complete
  * phrase after confirmation. Text insertion uses InputMethod.commitText on
  * Android 13+ with an accessibility-node fallback.
  */
@@ -63,7 +60,6 @@ class LiteAccessibilityService : AccessibilityService() {
     }
 
     private var bubbleOverlay: BubbleOverlayController? = null
-    private var selectionEdit: SelectionEditControls? = null
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var vadRecorder: VadRecorder? = null
@@ -98,7 +94,6 @@ class LiteAccessibilityService : AccessibilityService() {
 
     private val screenOffReceiver = actionBroadcastReceiver(Intent.ACTION_SCREEN_OFF) {
         birdSession?.discard()
-        selectionEdit?.close()
         stopVadRecording(silent = true)
     }
 
@@ -114,11 +109,7 @@ class LiteAccessibilityService : AccessibilityService() {
         instance = this
         AppLifecycleDiagnostics.onConnected(this)
 
-        if (android.os.Build.VERSION.SDK_INT >= 33) {
-            selectionEdit?.close()
-            selectionEdit = SelectionEditOverlay(this, scope) { bubbleOverlay?.editAnchor() }
-        }
-        bubbleOverlay = BubbleOverlayController(this, bubbleCallbacks) { selectionEdit?.updatePosition() }.also {
+        bubbleOverlay = BubbleOverlayController(this, bubbleCallbacks) { }.also {
             it.create(initiallyVisible = false)
         }
 
@@ -141,9 +132,6 @@ class LiteAccessibilityService : AccessibilityService() {
         }
     }
 
-    @RequiresApi(33)
-    override fun onCreateInputMethod(): InputMethod = SelectionEditInput(this) { selectionEdit }
-
     private val cameraWindow by lazy { CameraVolumeWindow(this) }
     private val volumeKey by lazy {
         volumeKeyForDictation(this, bubbleCallbacks, visibilityController::canUseVolumeKey) {
@@ -155,20 +143,17 @@ class LiteAccessibilityService : AccessibilityService() {
         event ?: return
         visibilityController.onAccessibilityEvent(event)
         birdSession?.onEditorEvent(event)
-        selectionEdit?.onEditorEvent(event)
     }
 
     private val textInserter by lazy {
         TextInserter(this, inputMethodBridge) { dictationTiming?.insertionFinished() }
     }
-    private val stylizationCoordinator by lazy { StylizationCoordinator(this) }
     internal fun beginBirdDelivery(mode: BubbleOverlayController.RecordingUiMode): BirdDictationDelivery {
         birdSession?.discard()
         return BirdDictationDelivery(this, mode,
-            { BirdInsertionTarget.current(this, inputMethodBridge.activeStatisticsEditor()) }, stylizationCoordinator, scope,
+            { BirdInsertionTarget.current(this, inputMethodBridge.activeStatisticsEditor()) },
             paste = { value, target -> attemptTextInsertion(insert = { textInserter.insert(value, target) },
                 reportFailure = { Log.w(TAG, "Paste: editor operation failed (${it.javaClass.simpleName})") }) },
-            fallback = { bubbleOverlay?.showStylizationFallback() },
             clipboard = if (BirdClipboardPreferences.isEnabled(this))
                 BirdClipboardDelivery(this, inputMethodBridge::activeStatisticsEditor) else null,
         ).also { birdSession = it }
@@ -200,7 +185,6 @@ class LiteAccessibilityService : AccessibilityService() {
             return
         }
         val deliverySession = beginBirdDelivery(uiMode)
-        bubbleOverlay?.sessionStyle = deliverySession.style
         val recorder = VadRecorder(this)
         val recognitionFailed = AtomicBoolean(false)
         val silentCapture = AtomicBoolean(false)
@@ -220,7 +204,7 @@ class LiteAccessibilityService : AccessibilityService() {
                         silentCapture.get() -> LifecycleDiagnosticReason.BIRD_NO_AUDIO
                         else -> LifecycleDiagnosticReason.BIRD_NO_TEXT
                     }
-                    LocalDiagnosticJournal.record(this@LiteAccessibilityService, reason)
+                    LifecycleJournal.record(this@LiteAccessibilityService, reason)
                 }
                 runRecordingCompletion(
                     complete = { deliverySession.finish(hadText, timing) },
@@ -271,12 +255,6 @@ class LiteAccessibilityService : AccessibilityService() {
         }
         vadRecorder = recorder
         isVadActive = true
-        deliverySession.prepare()
-        scope.launch(Dispatchers.IO) {
-            AppLog.log(this@LiteAccessibilityService, "Service: VAD start (mode=$uiMode)")
-            if (deliverySession.style?.enabled == true && officialStylizationActive(this@LiteAccessibilityService))
-                GovorunAccountRepository.prepareOfficialStylePassesForUpcomingDictation()
-        }
         scope.launch {
             recorder.firstAcceptedPcm?.await() ?: return@launch
             if (!isVadActive || vadRecorder !== recorder) return@launch
@@ -326,10 +304,9 @@ class LiteAccessibilityService : AccessibilityService() {
 
     private fun scheduleAutoStop() {
         recordingLimit.arm(
-            officialReady = officialStylizationActive(this),
+            officialReady = false,
             streaming = birdSession?.deferred != true,
-            selfHosted = com.govorun.lite.stylization.StylizationServerPreferences.mode(this) ==
-                com.govorun.lite.stylization.StylizationServerMode.SELF_HOSTED,
+            selfHosted = false,
             keepScreenOn = Prefs.isKeepScreenOnEnabled(this),
             fallbackMinutes = Prefs.getAutoStopMinutes(this),
         )
@@ -362,7 +339,6 @@ class LiteAccessibilityService : AccessibilityService() {
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
-        selectionEdit?.close()
         // Wallpaper colour changes arrive here on API 31+. Rebuild the bubble
         // with a fresh DC-wrapped context so the new accent takes effect
         // without the user having to toggle the service.
@@ -375,19 +351,9 @@ class LiteAccessibilityService : AccessibilityService() {
      */
     fun applyBubbleAlphaFromPrefs() {
         bubbleOverlay?.applyAlpha()
-        refreshBirdSelection()
     }
 
-    internal fun refreshBirdSelection() {
-        selectionEdit?.refreshSelection()
-    }
-
-    internal fun showStylizationFallbackForTest() {
-        bubbleOverlay?.showStylizationFallback()
-        Haptics.reject(this)
-    }
-
-    internal fun showRecordingWarningForTest() = bubbleOverlay?.showNotice(R.string.stylization_recording_limit_warning)
+    internal fun showRecordingWarningForTest() = bubbleOverlay?.showNotice(R.string.recording_limit_warning)
 
     /**
      * Called from Settings after the user moves the size slider. Size changes
@@ -433,8 +399,6 @@ class LiteAccessibilityService : AccessibilityService() {
         try { unregisterReceiver(screenOffReceiver) } catch (_: Exception) {}
         try { unregisterReceiver(userPresentReceiver) } catch (_: Exception) {}
         visibilityController.destroy()
-        selectionEdit?.close()
-        selectionEdit = null
         speechGrace.reset()
         bubbleOverlay?.destroy()
         bubbleOverlay = null; super.onDestroy()

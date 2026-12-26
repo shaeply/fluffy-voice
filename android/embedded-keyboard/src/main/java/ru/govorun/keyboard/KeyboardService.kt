@@ -108,7 +108,7 @@ class KeyboardService : InputMethodService(), KeyboardVoiceEditor {
         if (key == KeyboardPreferences.CAPITALS) main.post { refreshCase() }
         if (key == KeyboardPreferences.SUGGESTIONS) main.post { refreshBar() }
         if (key == "learn_words" && !Appearance.prefs(this).getBoolean("learn_words", true)) main.post { discardRecentLearning() }
-        if (KeyboardCommandLayout.isPreference(key) || KeyboardEditingStyles.isPreference(key)) main.post { refreshBar() }
+        if (KeyboardCommandLayout.isPreference(key)) main.post { refreshBar() }
         if (key == CLIPBOARD_HISTORY) main.post { syncClipboard(); clipboardPanel?.historyChanged() }
         if (key in listOf(KeyboardPreferences.TYPED_SUGGESTIONS, KeyboardPreferences.PROFANITY)) {
             main.post { revision++; clearSlate() }
@@ -250,23 +250,6 @@ class KeyboardService : InputMethodService(), KeyboardVoiceEditor {
     // Reuse the edits already made by this IME. They belong only to the current editable field.
     internal val reviewableCorrections = ArrayDeque<ru.govorun.input.WordComposition.Correction>()
 
-    internal val keyboardEditMaximumCharacters get() = (application as EmbeddedVoiceProvider).keyboardEditMaximumCharacters
-
-    internal val textImprovement = lazy {
-        KeyboardTextImprovement(
-            maximumCharacters = keyboardEditMaximumCharacters,
-            connection = { currentInputConnection.takeIf { canImproveText() } },
-            editor = { currentInputEditorInfo.takeIf(::isKeyboardToolTextField) },
-            request = { text, info, style, completed -> voice.improve(text, info, style, completed) },
-            onStateChanged = { refreshBar() },
-            onApplied = ::afterToolEdit,
-            onTooShort = { header.showEditMinimum(it) },
-            feedback = ::improvementFeedback,
-            fieldEpoch = { epoch },
-        )
-    }
-
-
     fun choose(word: String): Unit = commitCandidate(word)
     internal val dictationEditor = DictationEditor()
     internal var dictationTarget: DictationTarget? = null
@@ -335,18 +318,10 @@ class KeyboardService : InputMethodService(), KeyboardVoiceEditor {
     override fun isRecordingEditor(editor: Long) = editor == epoch && !password && dictationTarget?.field?.let(::ownsEditor) == true
 
     override fun beginDictationEditSession() {
-        resetTextImprovement()
         dictationTarget = captureEditor()?.let { DictationTarget(it, editorSelection(it.connection)) }
     }
 
     override fun rememberDeliveredEdit(editor: Long, text: String, original: String) {
-        if (editor != epoch || privateMode || !isKeyboardToolTextField(currentInputEditorInfo)) return
-        textImprovement.value.confirmInsertion(text, original)
-        refreshBar()
-    }
-
-    override fun signalDictationStylingFailure() {
-        if (::header.isInitialized && header.isShown) header.signalDictationStylingFailure()
     }
 
     internal var editorAction: KeyboardLocalAction? = null
@@ -363,10 +338,9 @@ class KeyboardService : InputMethodService(), KeyboardVoiceEditor {
         super.onUpdateSelection(a,b,c,d,e,f)
         if (a != c || b != d) {
             val selectionChanged = observeSelectionForTextEdit(c, d)
-            if (gestures.activeDeleteRepeat == null && (selectionChanged || (::header.isInitialized && header.showsCompactTextEdit))) refreshBar()
+            if (gestures.activeDeleteRepeat == null && selectionChanged) refreshBar()
         }
         discardDictationRestoreIfMoved(c, d)
-        if ((a != c || b != d) && textImprovement.isInitialized()) textImprovement.value.selectionChanged(c, d)
         val wasRapid = backspace.needsRapidConfirmation
         val expectedComposition = backspace.onSelectionChanged(currentInputConnection, a, b, c, d, e, f)
         if (wasRapid && !backspace.needsRapidConfirmation && !expectedComposition && learningAllowed()) historyLearning.discardPending()
@@ -383,19 +357,15 @@ class KeyboardService : InputMethodService(), KeyboardVoiceEditor {
         // The drag already handled this position. An older notification may also arrive after release.
         if (selection == dragSelection) return
         val revise = c == d && c >= 0 && (a != c || b != d) &&
-            editing.typedCaret != c && !expectedComposition && !expectedSpaceUpdate &&
+            !expectedComposition && !expectedSpaceUpdate &&
             suggestions.accepted?.let { it.connection === currentInputConnection && it.end == c } != true
-        val typingCaretMoved = editing.typedCaret != null && c == d && c >= 0 && editing.typedCaret != c
-        val isCurrent = (revise || dragSelection != null || typingCaretMoved) &&
-            currentInputConnection?.let { ic ->
-                EditorOps.position(ic) ?: if (typingCaretMoved) readTypingCaret(ic)?.let { it to it } else null
-            } == selection
+        val isCurrent = (revise || dragSelection != null) &&
+            currentInputConnection?.let { ic -> EditorOps.position(ic) } == selection
         if (dragSelection != null) {
             if (!isCurrent) return
             gestures.spaceDragSelection = null
         }
         if (!expectedComposition || e < 0 || f != d) refreshCase()
-        if (typingCaretMoved && isCurrent && editing.clearTypingOffer()) refreshBar()
         if (revise && isCurrent) {
             currentInputConnection?.let { historyLearning.cancelTypedEdits(it, c) }
             reviseWordAtCursor()

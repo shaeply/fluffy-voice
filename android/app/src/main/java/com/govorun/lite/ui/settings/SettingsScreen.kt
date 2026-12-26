@@ -22,8 +22,6 @@ import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.GearSix
 import com.adamglin.phosphoricons.regular.Keyboard
 import com.adamglin.phosphoricons.regular.Microphone
-import com.adamglin.phosphoricons.regular.Ghost
-import com.adamglin.phosphoricons.regular.Sparkle
 import com.govorun.lite.model.settings.SettingsChange
 import com.govorun.lite.util.DictationSurface
 import com.product.ui.FeedCard
@@ -35,7 +33,6 @@ import com.product.ui.productSettingsPadding
 
 enum class SettingsPage(val title: String) {
     DICTATION("Диктовка"),
-    IMPROVEMENT("Улучшение текста"),
     APPLICATION("Приложение"),
 }
 
@@ -43,7 +40,6 @@ enum class SettingsPage(val title: String) {
 fun SettingsScreen(
     state: SettingsUiState,
     initialPage: SettingsPage? = null,
-    openNetwork: Boolean = false,
     openKeyboardAdvanced: Boolean = false,
     openAbout: Boolean = false,
     openBird: Boolean = false,
@@ -55,7 +51,7 @@ fun SettingsScreen(
         return
     }
     var selectedPage by rememberSaveable {
-        mutableStateOf(initialPage ?: SettingsPage.APPLICATION.takeIf { openNetwork })
+        mutableStateOf(initialPage)
     }
     val listState = key(selectedPage) { rememberLazyListState() }
     var journalOpen by rememberSaveable { mutableStateOf(false) }
@@ -94,16 +90,8 @@ fun SettingsScreen(
     }
 
     val page = selectedPage
-    if (page == SettingsPage.IMPROVEMENT) {
-        // Older shortcuts may still enter through SettingsActivity.
-        androidx.compose.runtime.LaunchedEffect(Unit) {
-            onEvent(SettingsEvent.OpenStylization)
-            if (initialPage == page) onEvent(SettingsEvent.Back) else selectedPage = null
-        }
-        return
-    }
     val back: () -> Unit = {
-        if (page == null || openNetwork || initialPage == page) onEvent(SettingsEvent.Back) else selectedPage = null
+        if (page == null || initialPage == page) onEvent(SettingsEvent.Back) else selectedPage = null
     }
     BackHandler(enabled = page != null, onBack = back)
     ProductSettingsScaffold(title = page?.title ?: "Настройки Говоруна", onBack = back) { insets ->
@@ -117,11 +105,9 @@ fun SettingsScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(ProductTokens.Settings.GroupGap)) {
                     when (page) {
-                        null -> SettingsIndex(state.selfHosted, onSelect = { selectedPage = it }, onEvent = onEvent)
+                        null -> SettingsIndex(onSelect = { selectedPage = it }, onEvent = onEvent)
                         SettingsPage.DICTATION -> DictationSettings(state, onEvent, onOpenBirdPage = { birdPage = it })
-                        SettingsPage.IMPROVEMENT -> Unit
-                        SettingsPage.APPLICATION -> ApplicationSettings(state, openAbout = { aboutOpen = true },
-                            openNetwork = openNetwork) {
+                        SettingsPage.APPLICATION -> ApplicationSettings(state, openAbout = { aboutOpen = true }) {
                             when (it) {
                                 SettingsEvent.OpenJournal -> journalOpen = true
                                 else -> onEvent(it)
@@ -135,7 +121,7 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsIndex(selfHosted: Boolean, onSelect: (SettingsPage) -> Unit, onEvent: (SettingsEvent) -> Unit) {
+private fun SettingsIndex(onSelect: (SettingsPage) -> Unit, onEvent: (SettingsEvent) -> Unit) {
     SettingsDestinationList(buildList {
         add(
             SettingsDestination(
@@ -155,17 +141,9 @@ private fun SettingsIndex(selfHosted: Boolean, onSelect: (SettingsPage) -> Unit,
         )
         add(
             SettingsDestination(
-                icon = if (selfHosted) PhosphorIcons.Regular.Ghost else PhosphorIcons.Regular.Sparkle,
-                title = SettingsPage.IMPROVEMENT.title,
-                summary = "Стили, правила приложений и свой сервер",
-                onClick = { onEvent(SettingsEvent.OpenStylization) },
-            )
-        )
-        add(
-            SettingsDestination(
                 icon = PhosphorIcons.Regular.GearSix,
                 title = SettingsPage.APPLICATION.title,
-                summary = "Сеть, оформление и справка",
+                summary = "Оформление и справка",
                 onClick = { onSelect(SettingsPage.APPLICATION) },
             )
         )

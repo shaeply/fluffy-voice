@@ -208,17 +208,6 @@ private fun BirdVisibilitySettings(state: SettingsUiState, onEvent: (SettingsEve
             )
         }
     }
-    if (android.os.Build.VERSION.SDK_INT >= 33) {
-        SettingsSection("Выделение текста") {
-            SettingsSwitchRow(
-                title = "Кнопка «А» при выделении",
-                summary = "Кнопка появляется, когда приложение передаёт выделенный текст.",
-                checked = state.birdSelectionEdit,
-                onCheckedChange = { onEvent(SettingsEvent.Change(SettingsChange.SetBirdSelectionEdit(it))) },
-            )
-        }
-    }
-}
 
 @Composable
 private fun RecordingModeSetting(

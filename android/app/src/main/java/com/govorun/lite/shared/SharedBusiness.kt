@@ -35,6 +35,5 @@ internal class SharedLibrary(load: () -> Unit) {
 }
 
 internal class SharedBusinessException(val code: String, val status: Int,
-    val checkoutFailure: JSONObject? = null, val checkoutRecoveryFailure: JSONObject? = null,
-    val stylizationFailure: JSONObject? = null) :
+    val checkoutFailure: JSONObject? = null, val checkoutRecoveryFailure: JSONObject? = null) :
     IllegalArgumentException(code)

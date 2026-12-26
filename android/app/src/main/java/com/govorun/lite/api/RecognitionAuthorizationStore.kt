@@ -174,7 +174,7 @@ internal class RecognitionAuthorizationStore(context: Context) {
                     lastUsedAt = it.getLong("lastUsedAt"),
                     // Approval records created before scoped access existed
                     // granted local recognition only. They never inherit a
-                    // future online/stylization scope.
+                    // future scopes.
                     scopes = it.optInt("scopes", RecognitionApi.SCOPE_LOCAL_RECOGNITION),
                 )
             }

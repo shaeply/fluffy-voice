@@ -7,14 +7,12 @@ internal enum class ContextualContent {
     HOLD,
     CONFIRM,
     PROCESSING,
-    FALLBACK,
 }
 
 internal fun BubbleView.Presentation.isContextual(): Boolean =
     this == BubbleView.Presentation.HOLD_RECORDING ||
         this == BubbleView.Presentation.CONFIRM_RECORDING ||
-        this == BubbleView.Presentation.PROCESSING ||
-        this == BubbleView.Presentation.FALLBACK
+        this == BubbleView.Presentation.PROCESSING
 
 internal fun targetBubbleWidth(
     value: BubbleView.Presentation,
@@ -28,7 +26,6 @@ internal fun targetBubbleWidth(
     BubbleView.Presentation.HOLD_RECORDING,
     BubbleView.Presentation.CONFIRM_RECORDING,
     BubbleView.Presentation.PROCESSING -> (152f * densityScale).toInt()
-    BubbleView.Presentation.FALLBACK -> animatedWidth.toInt()
 }.coerceAtLeast(idleExtent)
 
 internal fun inputBubbleWidth(
@@ -56,5 +53,4 @@ internal fun bubbleContentDescriptionRes(
     BubbleView.Presentation.HOLD_RECORDING -> R.string.bubble_a11y_hold_recording
     BubbleView.Presentation.CONFIRM_RECORDING -> R.string.bubble_a11y_confirm_recording
     BubbleView.Presentation.PROCESSING -> R.string.bubble_a11y_processing
-    BubbleView.Presentation.FALLBACK -> R.string.bubble_a11y_fallback
 }

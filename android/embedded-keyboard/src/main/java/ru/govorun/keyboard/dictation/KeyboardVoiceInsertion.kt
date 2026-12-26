@@ -5,7 +5,6 @@ import android.view.inputmethod.InputConnection
 import ru.govorun.keyboard.editor.clearSlate
 import ru.govorun.keyboard.editor.learningAllowed
 import ru.govorun.keyboard.editor.refreshCase
-import ru.govorun.keyboard.editor.resetTextImprovement
 import ru.govorun.keyboard.*
 import ru.govorun.keyboard.suggestions.ContinuationChoice
 import ru.govorun.keyboard.suggestions.beforeHistoryEdit
@@ -33,8 +32,6 @@ private fun KeyboardService.insertTranscript(ic: InputConnection, text: String, 
         return
     }
     if (kind == DictationInsertionKind.FINAL || kind == DictationInsertionKind.UNTRACKED) startManualEdit()
-    else if (textImprovement.isInitialized()) textImprovement.value.forget()
-    editing.clearTypingOffer()
     beforeHistoryEdit(ic, letters = true)
     clearSlate()
     if (kind == DictationInsertionKind.FINAL) confirmKeptDictation(ic)
@@ -46,9 +43,6 @@ private fun KeyboardService.insertTranscript(ic: InputConnection, text: String, 
     if (inserted == null) RecoveryText.keep(text)
     else target?.committed(inserted)
     if (inserted != null && tracked) {
-        if (!privateMode && isKeyboardToolTextField(currentInputEditorInfo)) {
-            textImprovement.value.confirmInsertion(inserted, append = kind != DictationInsertionKind.FINAL)
-        }
         inputMeter.dictation(text)
     }
     refreshBar()
@@ -71,7 +65,6 @@ internal fun KeyboardService.deleteLastDictation() {
     val ic = currentInputConnection ?: return
     if (!visible || !canDeleteDictation() || (voice.active && !canSwipeWhileFinishing())) return
     if (!dictationEditor.delete(ic) { backspace.release(ic) }) return
-    resetTextImprovement()
     revision++
     clearSlate()
     refreshCase()

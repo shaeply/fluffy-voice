@@ -23,7 +23,6 @@ import com.govorun.lite.settings.SettingsController
 import com.govorun.lite.settings.AndroidSettingsModule
 import com.govorun.lite.R
 import com.govorun.lite.api.AuthorizedAppsActivity
-import com.govorun.lite.account.GovorunAccountRepository
 import com.govorun.lite.model.settings.SettingsChange
 import com.govorun.lite.ui.design.GovorunTheme
 import com.govorun.lite.ui.settings.SettingsEvent
@@ -34,8 +33,6 @@ import com.govorun.lite.util.AccessibilityHelper
 import com.govorun.lite.util.DictationSurfaceSettings
 import com.govorun.lite.util.KeyboardInputPrefs
 import kotlinx.coroutines.launch
-import com.govorun.lite.stylization.diagnosticOrElse
-import com.govorun.lite.network.NetworkPolicy
 
 /**
  * Compose shell: renders snapshots and handles Android navigation.
@@ -67,7 +64,6 @@ class SettingsActivity : ComponentActivity() {
                 SettingsScreen(
                     uiState,
                     initialPage = com.govorun.lite.ui.settings.SettingsPage.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_PAGE) },
-                    openNetwork = intent.getBooleanExtra(EXTRA_NETWORK, false),
                     openKeyboardAdvanced = keyboardAdvanced,
                     openAbout = intent.getBooleanExtra(EXTRA_ABOUT, false),
                     openBird = intent.getBooleanExtra(EXTRA_BIRD, false),
@@ -79,8 +75,7 @@ class SettingsActivity : ComponentActivity() {
         if (keyboardAdvanced) return
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch { GovorunAccountRepository.state.collect { refresh() } }
-                launch { com.govorun.lite.stylization.LocalDiagnosticJournal.changes.collect { refresh() } }
+                launch { com.govorun.lite.diagnostics.LifecycleJournal.changes.collect { refresh() } }
                 launch { com.govorun.lite.diagnostics.AppLifecycleDiagnostics.serviceConnected.collect { refresh() } }
             }
         }
@@ -88,7 +83,6 @@ class SettingsActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (!keyboardAdvanced) GovorunAccountRepository.refreshAccount()
         refresh()
     }
 
@@ -110,16 +104,10 @@ class SettingsActivity : ComponentActivity() {
         when (event) {
             SettingsEvent.Back -> finish()
             is SettingsEvent.Change -> {
-                if (settings.apply(event.value).stylizationDisabled) {
-                    Toast.makeText(
-                        this,
-                        R.string.recording_mode_after_pause_disables_styles,
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                }
+                settings.apply(event.value)
                 when (event.value) {
                     is SettingsChange.SetRecordingMode, is SettingsChange.SetButtonHoldPlain,
-                    is SettingsChange.SetVolumeHoldPlain, is SettingsChange.SetNoNetworkInRoaming ->
+                    is SettingsChange.SetVolumeHoldPlain ->
                         (application as LiteApp).keyboardSettingsChanged()
                     else -> Unit
                 }
@@ -132,17 +120,9 @@ class SettingsActivity : ComponentActivity() {
                 KeyboardInputPrefs.setFullKeyboardInSearch(this, event.enabled)
                 (application as LiteApp).keyboardSettingsChanged()
             }
-            is SettingsEvent.SetOffline -> {
-                NetworkPolicy.setOffline(this, event.enabled)
-                (application as LiteApp).keyboardSettingsChanged()
-            }
-            SettingsEvent.OpenStylization -> open(StylizationActivity::class.java)
-            SettingsEvent.OpenAccount -> open(AccountActivity::class.java)
-            SettingsEvent.OpenSubscription -> open(SubscriptionActivity::class.java)
             SettingsEvent.OpenDictionary -> open(DictionaryActivity::class.java)
             SettingsEvent.OpenAppFilter -> open(AppFilterActivity::class.java)
             SettingsEvent.OpenBenchmark -> open(BenchmarkActivity::class.java)
-            SettingsEvent.OpenProducts -> ProductNotice.openEcho(this)
             SettingsEvent.OpenReview -> openRuStoreReview()
             SettingsEvent.OpenAuthorizedApps -> open(AuthorizedAppsActivity::class.java)
             SettingsEvent.OpenPrivacy -> openExternal(R.string.about_privacy_url)
@@ -167,18 +147,14 @@ class SettingsActivity : ComponentActivity() {
                 AccessibilityHelper.openAccessibilitySettings(this)
             SettingsEvent.OpenJournal -> Unit // Nested navigation is owned by SettingsScreen.
             SettingsEvent.ClearDiagnostics ->
-                com.govorun.lite.stylization.StylizationDiagnosticsStore.clearLocalHistory(this)
+                com.govorun.lite.diagnostics.LifecycleJournal.clear(this)
             SettingsEvent.CopyDiagnostics -> {
-                val copied = diagnosticOrElse(false) {
-                    val text = com.govorun.lite.ui.settings.journalText(
-                        com.govorun.lite.stylization.LocalDiagnosticJournal.read(this),
-                    )
-                    val clipboard = getSystemService(android.content.ClipboardManager::class.java)
-                    if (clipboard == null) false else {
-                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Журнал Говоруна", text))
-                        true
-                    }
-                }
+                val text = com.govorun.lite.ui.settings.journalText(
+                    com.govorun.lite.diagnostics.LifecycleJournal.read(this),
+                )
+                val clipboard = getSystemService(android.content.ClipboardManager::class.java)
+                val copied = clipboard != null
+                if (copied) clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Журнал Говоруна", text))
                 if (!copied || android.os.Build.VERSION.SDK_INT < 33) {
                     Toast.makeText(this, if (copied) "Журнал скопирован" else "Не удалось скопировать журнал",
                         Toast.LENGTH_SHORT).show()
@@ -203,7 +179,6 @@ class SettingsActivity : ComponentActivity() {
 
     companion object {
         internal const val EXTRA_PAGE = "settings_page"
-        const val EXTRA_NETWORK = "open_network"
         internal const val EXTRA_ABOUT = "open_about"
         internal const val EXTRA_BIRD = "open_bird"
         internal const val EXTRA_DICTATION_CONTROLS = "open_dictation_controls"

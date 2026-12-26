@@ -4,10 +4,8 @@ import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import com.adamglin.phosphoricons.regular.Sparkle
 import com.product.ui.SettingsMessageCard
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -53,22 +51,19 @@ private fun DictationSurfaceChoices(
     }
 }
 
-internal enum class SurfacePage { CHOICE, SETUP, IMPROVEMENT }
+internal enum class SurfacePage { CHOICE, SETUP }
 
 @Composable
 internal fun DictationSurfaceStep(
     page: SurfacePage,
     state: OnboardingState,
     onSurface: (DictationSurface) -> Unit,
-    improvementAction: String,
-    onTryImprovement: (() -> Unit)?,
 ) = OnboardingPage {
     val nextSetup = state.nextSurfaceSetup
     val needsBirdKeyboard = nextSetup == SurfaceSetup.ENABLE_OTHER || nextSetup == SurfaceSetup.PICK_OTHER
     val title = when (page) {
         SurfacePage.CHOICE -> stringResource(R.string.onb_surface_title)
         SurfacePage.SETUP -> if (state.surface == DictationSurface.BIRD) "Плавающая кнопка" else DictationSurface.KEYBOARD.title
-        SurfacePage.IMPROVEMENT -> if (state.surface == DictationSurface.KEYBOARD) "Клавиатура готова" else "Птичка готова"
     }
     val keyboardReady = page == SurfacePage.SETUP && state.surface == DictationSurface.KEYBOARD && nextSetup == null
     OnboardingHero(title, if (keyboardReady) stringResource(R.string.onb_surface_keyboard_hold_hint) else null)
@@ -90,13 +85,6 @@ internal fun DictationSurfaceStep(
             }
             if (state.unfinishedSurfaceSetup && nextSetup != null && !needsBirdKeyboard)
                 Text("Шаг пока не завершён. Можно повторить или вернуться к выбору.", style = MaterialTheme.typography.bodyMedium)
-        }
-        SurfacePage.IMPROVEMENT -> SettingsMessageCard(PhosphorIcons.Regular.Sparkle, "Попробуйте улучшение текста") {
-            Text("Говорун уберёт повторы и оговорки и оформит диктовку как связный текст.",
-                style = MaterialTheme.typography.bodyMedium)
-            onTryImprovement?.let { action ->
-                FilledTonalButton(onClick = action) { Text(improvementAction) }
-            }
         }
     }
 }

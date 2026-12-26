@@ -124,8 +124,8 @@ internal fun KeyboardService.createKeyboardInputView(): View {
             insets
         }
     }
-    header = KeyboardHeader(this, dismissAutofill = ::dismissInlineAutofill, recordingEditAvailable = ::recordingEditAvailable, tools = KeyboardToolActions(editState = ::toolEditState, clipboardAvailable = ::canUseClipboard, clipboard = ::openClipboard, canAddDictationTerm = ::canAddSelectedDictationTerm,
-        addDictationTerm = ::addSelectedDictationTerm, defaultEditAvailable = ::defaultEditAvailable, selfHostedEdits = ::selfHostedEdits, shortcuts = ::editShortcuts, selection = { editing.selection }, contextualRange = { currentInputConnection?.let(::editorSelection) }, shortEditMinimum = ::shortEditMinimum, editorRange = { currentInputConnection?.let(EditorOps::position) }, applyEdit = { style, selection -> improveText(style, expected = selection) }, toggleEdit = { improveText(undo = true) }, dictationStyling = { voice.dictationStylingEnabled }, displayedDictationStyling = { voice.displayedDictationStyling }, dictationStyleBlock = { voice.dictationStyleBlock }, toggleDictationStyling = { voice.toggleDictationStyling() }, dictationStyleName = { voice.dictationStyleName }), forget = ::forgetSuggestion, deleteDictation = ::deleteLastDictation, delete = { key("⌫") }, submit = ::compactEnter, startDeleteRepeat = ::startDeleteRepeat,
+    header = KeyboardHeader(this, dismissAutofill = ::dismissInlineAutofill, tools = KeyboardToolActions(clipboardAvailable = ::canUseClipboard, clipboard = ::openClipboard, canAddDictationTerm = ::canAddSelectedDictationTerm,
+        addDictationTerm = ::addSelectedDictationTerm), forget = ::forgetSuggestion, deleteDictation = ::deleteLastDictation, delete = { key("⌫") }, submit = ::compactEnter, startDeleteRepeat = ::startDeleteRepeat,
         canSwipeDelete = { !password && Appearance.prefs(this).getBoolean(KeyboardPreferences.GESTURE_DELETE, true) },
         previewWords = ::previewDelete, finishWords = ::finishDelete, addDictionaryWord = ::addDictionaryWord,
         settings={ (application as EmbeddedVoiceProvider).openGovorun(this) },
@@ -137,7 +137,7 @@ internal fun KeyboardService.createKeyboardInputView(): View {
         else { RecoveryText.clear(); clearSlate(); voice.start(epoch) }
         },cancelVoice={ voice.cancel() },holdStart={ trigger ->
             if(!password && !surface.numeric && !voice.active) { RecoveryText.clear(); clearSlate();voice.start(epoch, trigger = trigger) }
-        },holdStop={ improve -> voice.stop(improve) }, prepareVoice={
+        },holdStop={ voice.stop() }, prepareVoice={
             if(visible && !password && !surface.numeric) voice.prepare(epoch)
         }, discardPreparedVoice=voice::discardPreparation, choose=::choose, restore={
             restoreDictation()

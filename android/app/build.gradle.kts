@@ -26,21 +26,6 @@ val localBuildProps = Properties().apply {
     if (f.exists()) load(f.inputStream())
 }
 
-// Public origins for the account/statistics service and the isolated official
-// styles service. Empty values hide account-only UI in local builds.
-fun publicBuildUrl(name: String): String = providers.gradleProperty(name)
-    .orElse(localBuildProps.getProperty(name, ""))
-    .get()
-    .trim()
-    .replace("\\", "\\\\")
-    .replace("\"", "\\\"")
-
-val accountApiUrl = publicBuildUrl("GOVORUN_ACCOUNT_API_URL")
-val notificationsApiUrl = publicBuildUrl("GOVORUN_NOTIFICATIONS_API_URL").ifBlank { accountApiUrl }
-val officialStylesApiUrl = publicBuildUrl("GOVORUN_OFFICIAL_STYLES_API_URL")
-val billingDemoEnabled = providers.gradleProperty("GOVORUN_BILLING_DEMO_ENABLED")
-    .orElse(localBuildProps.getProperty("GOVORUN_BILLING_DEMO_ENABLED", "false"))
-    .get().toBooleanStrictOrNull() ?: false
 val buildId = providers.gradleProperty("GOVORUN_BUILD_ID")
     .orElse(providers.environmentVariable("GOVORUN_BUILD_ID"))
     .orNull
@@ -51,13 +36,6 @@ val buildId = providers.gradleProperty("GOVORUN_BUILD_ID")
         .format(Instant.now())
 require(Regex("^[0-9]{8}\\.[0-9]{4}Z$").matches(buildId)) {
     "GOVORUN_BUILD_ID must use the UTC format yyyyMMdd.HHmmZ"
-}
-
-val publicReleaseRequested = gradle.startParameter.taskNames.any {
-    it.substringAfterLast(':').let { task -> task == "assembleRelease" || task == "bundleRelease" }
-}
-require(!(billingDemoEnabled && publicReleaseRequested)) {
-    "The local billing demo must be disabled in a public release build"
 }
 
 android {
@@ -75,13 +53,6 @@ android {
         versionCode = 471
         versionName = "2.2.29"
         buildConfigField("String", "BUILD_ID", "\"$buildId\"")
-        buildConfigField("String", "ACCOUNT_API_URL", "\"$accountApiUrl\"")
-        buildConfigField("String", "NOTIFICATIONS_API_URL", "\"$notificationsApiUrl\"")
-        buildConfigField("String", "TBANK_RETURN_SCHEME", "\"govorun\"")
-        buildConfigField("String", "ACCOUNT_RETURN_SCHEME", "\"govorun\"")
-        buildConfigField("String", "BILLING_BROWSER_PACKAGE", "\"\"")
-        buildConfigField("String", "OFFICIAL_STYLES_API_URL", "\"$officialStylesApiUrl\"")
-        buildConfigField("boolean", "BILLING_DEMO_ENABLED", billingDemoEnabled.toString())
         manifestPlaceholders["govorunApplicationClass"] = "com.govorun.lite.keyboard.EmbeddedKeyboardApp"
         manifestPlaceholders["govorunAppLabel"] = "@string/app_name"
         ndk {
@@ -153,9 +124,6 @@ val execuTorchArchive: File by rootProject.extra
 dependencies {
     implementation(project(":embedded-keyboard"))
     implementation(files(execuTorchArchive))
-    implementation(platform("com.google.firebase:firebase-bom:34.18.0"))
-    implementation("com.google.firebase:firebase-messaging")
-    implementation("com.squareup.okhttp3:okhttp:5.4.0")
     implementation(project(":product-ui"))
     implementation(platform("androidx.compose:compose-bom:${providers.gradleProperty("govorunComposeBom").get()}"))
     implementation("androidx.compose.foundation:foundation")
@@ -169,7 +137,6 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
-    implementation("androidx.browser:browser:1.8.0")
     implementation("androidx.activity:activity-ktx:1.9.0")
     implementation("com.google.android.material:material:1.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
@@ -187,5 +154,4 @@ android.buildTypes.configureEach {
     sources.java.srcDir(appSource.resolve("microphone/java"))
     sources.java.srcDir(appSource.resolve("standardUpdates/java"))
 }
-apply(from = rootProject.file("settings.gradle.kts").canonicalFile.parentFile.resolve("app/firebase.gradle"))
 apply(from = rootProject.file("settings.gradle.kts").canonicalFile.parentFile.resolve("app/shared-business.gradle"))

@@ -145,24 +145,6 @@ class BubbleOverlayController(
         attachFreshBubble(initiallyVisible)
     }
 
-    internal var idleStyle: BirdRecordingStyle? = null
-        set(value) {
-            if (field == value) return
-            field = value
-            updateBadges()
-        }
-    internal var sessionStyle: BirdRecordingStyle? = null
-        set(value) {
-            field = value
-            updateBadges()
-        }
-
-    private fun updateBadges() {
-        val idle = idleStyle?.automaticServer
-        val session = sessionStyle?.takeIf { it == idleStyle }?.automaticServer
-        bubbleView?.setImprovementBadges(idle, session)
-    }
-
     private var recordingActive = false
     private var recordingUiMode = RecordingUiMode.LEGACY
     // Transient screen-keep-on override driven by VAD speech detection —
@@ -174,7 +156,6 @@ class BubbleOverlayController(
     // True while the model is processing audio after hold-to-talk release.
     // Keeps the screen alive unconditionally until the result lands.
     private var processingActive = false
-    private var lastFallbackSignalAt = 0L
 
     /** Toggle the recording indicator (red bubble). The screen-keep-on
      *  flag is held when the user has opted into it via Settings
@@ -238,16 +219,6 @@ class BubbleOverlayController(
         val ink = MaterialColors.getColor(input, com.google.android.material.R.attr.colorOnSurface, 0xFF1D1B20.toInt())
         val typeface = ResourcesCompat.getFont(input.context, com.product.ui.R.font.geist_variable) ?: android.graphics.Typeface.DEFAULT
         notice?.show(service.getString(message), ProductNotice.Style(fill, ink, typeface))
-    }
-
-    fun showStylizationFallback() {
-        val now = SystemClock.elapsedRealtime()
-        if (now - lastFallbackSignalAt < 2_000L) return
-        lastFallbackSignalAt = now
-        bubbleView?.post {
-            bubbleView?.showStylizationFallback()
-            syncTouchWindow()
-        }
     }
 
     private fun applyKeepScreenFlag() {
@@ -468,7 +439,6 @@ class BubbleOverlayController(
             Log.e(TAG, "Failed to add bubble input view", e)
         }
         bubbleView = fresh
-        updateBadges()
         touchView = input
         notice = ProductNotice(input, windowManager)
         touchParams = inputParams

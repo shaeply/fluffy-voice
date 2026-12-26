@@ -23,16 +23,10 @@ internal fun KeyboardService.suggestTypedWord(
     if (password || !visible) return
     val suggestWords = wordsRequested && prefs.getBoolean(KeyboardPreferences.TYPED_SUGGESTIONS, true) &&
         prefs.getBoolean(KeyboardPreferences.SUGGESTIONS, true)
-    // Reuse the debounced word snapshot for the quick correction affordance.
-    val checkParagraph = wantsTypingEditSnapshot()
-    if (!suggestWords && !checkParagraph && !backspace.needsRapidConfirmation) return
+    if (!suggestWords && !backspace.needsRapidConfirmation) return
     val ic = currentInputConnection ?: return
-    val paragraphWindow = MAX_KEYBOARD_PARAGRAPH_EDIT * 2 + 1
-    val lookback = if (checkParagraph) paragraphWindow else 128
-    val lookahead = if (checkParagraph) paragraphWindow else if (revise) 128 else 0
-    val around = recoveredSnapshot ?: EditorCommands.surrounding(ic, lookback, lookahead)
+    val around = recoveredSnapshot ?: EditorCommands.surrounding(ic, 128, if (revise) 128 else 0)
     if (!backspace.settleRapidPrefix(ic, around) && learningAllowed()) historyLearning.discardPending()
-    if (checkParagraph) observeTypedParagraph(around)
     if (!suggestWords) return
     val rawBefore = around?.let {
         val end = minOf(it.selectionStart, it.selectionEnd)
@@ -243,7 +237,6 @@ internal fun KeyboardService.commitCandidate(word: String) {
             reviewableCorrections.remove(reviewed)
             rememberRevertedCorrection(reviewed.original, reviewed.corrected)
         }
-        continueTypingEdit(inserted.codePointCount(0, inserted.length) - previous.codePointCount(0, previous.length), end)
     }
     inputMeter.suggestion(previous, word, wordEdit.undo != null || correction != null, anchor != null)
     if (!selectedFromSystem && (explicit || word != previous || correction != null))

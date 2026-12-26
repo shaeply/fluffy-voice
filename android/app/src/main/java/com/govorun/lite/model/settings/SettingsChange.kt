@@ -19,11 +19,9 @@ sealed interface SettingsChange {
     data class SetPause(val value: String) : SettingsChange
     data class SetVoiceMarkerMode(val mode: VoiceMarkerMode) : SettingsChange
     data class SetHideInSearch(val enabled: Boolean) : SettingsChange
-    data class SetBirdSelectionEdit(val enabled: Boolean) : SettingsChange
     data class SetKeepScreenOn(val enabled: Boolean) : SettingsChange
     data class SetCopyBirdDictationOnFailure(val enabled: Boolean) : SettingsChange
     data class SetRememberLastDictation(val enabled: Boolean) : SettingsChange
     data class SetModelUnloadMinutes(val minutes: Int) : SettingsChange
     data class SetAutoStop(val minutes: Int) : SettingsChange
-    data class SetNoNetworkInRoaming(val enabled: Boolean) : SettingsChange
 }

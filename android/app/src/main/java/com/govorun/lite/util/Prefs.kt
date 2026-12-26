@@ -45,50 +45,6 @@ object Prefs {
     // The word-list capture keeps its own quick cut.
     const val PAUSE_SHORT_SECONDS = 0.5f
 
-    // Automatic dictation preference. Sending text also requires current online consent and access.
-    // Keep the persisted style as a stable API id rather than a translated
-    // label so changing UI copy cannot silently change behaviour.
-    fun isStylizationEnabled(context: Context): Boolean =
-        StylizationPrefs.isEnabled(context)
-
-    fun setStylizationEnabled(context: Context, enabled: Boolean) {
-        StylizationPrefs.setEnabled(context, enabled)
-    }
-
-    fun getStylizationStyle(context: Context): String =
-        StylizationPrefs.style(context)
-
-    fun setStylizationStyle(context: Context, styleId: String) {
-        StylizationPrefs.setStyle(context, styleId)
-    }
-
-    fun getStylizationCustomInstruction(context: Context): String =
-        StylizationPrefs.customInstruction(context)
-
-    fun setStylizationCustomInstruction(context: Context, instruction: String) {
-        StylizationPrefs.setCustomInstruction(context, instruction)
-    }
-
-    fun hasStylizationConsent(context: Context, currentVersion: Int): Boolean =
-        StylizationPrefs.hasConsent(context, currentVersion)
-
-    fun getStylizationConsentVersion(context: Context): Int =
-        StylizationPrefs.consentVersion(context)
-
-    fun dismissStylizationTermsUpdate(context: Context) {
-        StylizationPrefs.dismissTermsUpdate(context)
-    }
-
-    fun acceptStylizationTerms(
-        context: Context,
-        version: Int,
-        acceptedAtMillis: Long = System.currentTimeMillis(),
-    ) {
-        StylizationPrefs.acceptTerms(context, version, acceptedAtMillis)
-    }
-
-    fun getStylizationConsentAt(context: Context): Long =
-        StylizationPrefs.consentAt(context)
 
     // Clamp range for every bubble background fill. Floor 0.0 = fully
     // transparent background, leaving only the opaque bird/actions/activity
@@ -126,13 +82,6 @@ object Prefs {
             .edit()
             .putBoolean(KEY_HAPTICS_ENABLED, enabled)
             .apply()
-    }
-
-    fun showsBirdSelectionEdit(context: Context): Boolean =
-        GovorunPreferences.of(context, FILE_NAME).getBoolean(StorageKeys.Key.BIRD_SELECTION_EDIT, false)
-
-    fun setBirdSelectionEdit(context: Context, enabled: Boolean) {
-        GovorunPreferences.of(context, FILE_NAME).edit().putBoolean(StorageKeys.Key.BIRD_SELECTION_EDIT, enabled).apply()
     }
 
     fun isHideInSearchEnabled(context: Context): Boolean =

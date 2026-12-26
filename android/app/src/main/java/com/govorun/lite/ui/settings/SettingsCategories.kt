@@ -205,7 +205,6 @@ internal fun DictationSettings(
 internal fun ApplicationSettings(
     state: SettingsUiState,
     openAbout: () -> Unit,
-    openNetwork: Boolean,
     onEvent: (SettingsEvent) -> Unit,
 ) {
     SettingsSection("Оформление") {
@@ -230,43 +229,12 @@ internal fun ApplicationSettings(
         )
     }
     SettingsSection("Дополнения") {
-        SettingsLinkRow(icon = PhosphorIcons.Regular.Waveform, title = "Говорун Эхо",
-            summary = "Голосовые заметки с расшифровкой",
-            onClick = { onEvent(SettingsEvent.OpenProducts) })
-        SettingsDivider()
         SettingsLinkRow(
             icon = PhosphorIcons.Regular.AppWindow,
             title = "API для приложений",
             summary = "Локальное распознавание для диктофонов, заметок и других приложений",
             onClick = { onEvent(SettingsEvent.OpenAuthorizedApps) },
         )
-    }
-    val networkRow = remember { BringIntoViewRequester() }
-    LaunchedEffect(openNetwork) {
-        if (openNetwork) {
-            withFrameNanos { }
-            networkRow.bringIntoView()
-        }
-    }
-    Box(Modifier.bringIntoViewRequester(networkRow)) {
-        SettingsSection("Сеть") {
-            SettingsSwitchRow(
-                icon = PhosphorIcons.Regular.Globe,
-                title = "Офлайн",
-                summary = "Отключить сетевые функции. Диктовка продолжит работать.",
-                checked = state.offline,
-                enabled = !state.storageUnavailable,
-                onCheckedChange = { onEvent(SettingsEvent.SetOffline(it)) },
-            )
-            SettingsDivider()
-            SettingsSwitchRow(
-                title = "Офлайн в роуминге",
-                summary = "Отключать сетевые функции в роуминге",
-                checked = state.noNetworkInRoaming,
-                enabled = !state.storageUnavailable,
-                onCheckedChange = { onEvent(SettingsEvent.Change(SettingsChange.SetNoNetworkInRoaming(it))) },
-            )
-        }
     }
     if (state.dictationSurface != DictationSurface.KEYBOARD || state.volumeKey || state.serviceEnabled) SettingsSection("Системный доступ") {
         SettingsLinkRow(

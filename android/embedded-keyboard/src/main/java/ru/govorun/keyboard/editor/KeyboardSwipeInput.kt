@@ -12,7 +12,6 @@ import ru.govorun.keyboard.suggestions.SuggestionOffer
 import ru.govorun.keyboard.suggestions.systemWords
 import ru.govorun.keyboard.ui.KeyboardPreferences
 import ru.govorun.keyboard.ui.MAX_KEYBOARD_SUGGESTIONS
-import ru.govorun.keyboard.ui.continueTypingEdit
 import ru.govorun.keyboard.ui.refreshBar
 import ru.govorun.keyboard.ui.resetTools
 import ru.govorun.swipecore.GestureInput
@@ -139,7 +138,6 @@ private fun KeyboardService.startSwipe(request: SwipeRequest) {
                 val baseline = decoded?.baseline?.takeIf { personalize && allowed(it) }
                 val undo = end?.let { SwipeUndo(inserted, it, session, ic, language, baseline) }
                 wordEdit.committed(formatted.first(), end, undo, baseline)
-                continueTypingEdit(inserted.codePointCount(0, inserted.length), end)
                 val show = lookup || !privateMode
                 val visibleSpelling = spelling?.takeIf { show && chosen == recognized && !KeyboardLearning.ignored(this, it) }
                 val offered = displayed + alternatives + listOfNotNull(visibleSpelling)

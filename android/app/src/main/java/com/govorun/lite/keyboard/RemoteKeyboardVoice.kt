@@ -15,8 +15,6 @@ import android.os.ParcelFileDescriptor
 import android.os.RemoteException
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
-import ru.govorun.keyboard.TextImprovementResult
-import ru.govorun.keyboard.TextImprovementStatus
 import com.govorun.lite.service.InputFieldFilter
 import com.govorun.lite.service.RecordingScreenAwakeController
 import kotlinx.coroutines.CoroutineScope
@@ -25,10 +23,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import ru.govorun.keyboard.DictationInsertionKind
-import ru.govorun.keyboard.DICTATION_STYLE_OFF
 import ru.govorun.keyboard.DictationTrigger
-import ru.govorun.keyboard.KeyboardEditStyle
-import ru.govorun.keyboard.isKeyboardToolTextField
 import ru.govorun.keyboard.EmbeddedVoice
 import ru.govorun.keyboard.KeyboardDictationHaptic
 import ru.govorun.keyboard.KeyboardVoiceEditor
@@ -55,45 +50,14 @@ internal class RemoteKeyboardVoice(
     private var remote: IKeyboardEngine? = null
     private var volumeAvailable = false
     private var preparation: Pair<Long, EditorInfo>? = null
+    private var activeEditor: Long? = null
     private var pendingStart: (() -> Unit)? = null
     private var stopOnConnect: Boolean? = null
     private var retainFailedDictation = true
     private var nextRequest = 0L
     private var request = 0L
-    private var improvement: Improvement? = null
     private var volume: VolumeGesture? = null
     private var message = "Готово"
-    private var dictationSettings: KeyboardSurfaceSettings? = null
-    private var captureStyle: CaptureStyle? = null
-
-    private class CaptureStyle(val trigger: DictationTrigger, val app: String, val editor: Long, var requestedStyle: String? = null) {
-        var canChange = false
-    }
-
-    override val displayedDictationStyling: Boolean?
-        get() {
-            val snapshot = dictationSettings ?: return null
-            val info = ime.currentInputEditorInfo?.takeIf(::isKeyboardToolTextField) ?: return null
-            val capture = captureStyle
-            if (capture != null && capture.app != info.packageName) return null
-            if (snapshot.dictationStyleBlock != null || !snapshot.smartEditsAvailable) return false
-            val style = capture?.requestedStyle
-            return style?.let { it != DICTATION_STYLE_OFF } ?: snapshot.automaticStyle(ime, info, capture?.trigger ?: DictationTrigger.TAP)
-        }
-    override val dictationStylingEnabled: Boolean?
-        get() = if (captureStyle == null || captureStyle?.canChange == true &&
-            (phase == VoicePhase.CONNECTING || phase == VoicePhase.LISTENING)) displayedDictationStyling else null
-
-    override val dictationStyleName: String?
-        get() {
-            val info = ime.currentInputEditorInfo ?: return null
-            if (!isKeyboardToolTextField(info)) return null
-            return dictationSettings?.defaultDictationStyleName
-        }
-
-    override val dictationStyleBlock get() = dictationSettings?.dictationStyleBlock
-
-    override fun toggleDictationStyling(): Boolean = false
 
     override var phase = VoicePhase.READY
         private set
@@ -108,8 +72,6 @@ internal class RemoteKeyboardVoice(
         var stop: (() -> Unit)? = null
     }
 
-    private data class Improvement(val id: Long, val complete: (TextImprovementResult) -> Boolean)
-
     private inner class Connection : ServiceConnection {
         private fun received(action: () -> Unit) {
             main.post { if (connection === this && remote != null) action() }
@@ -119,27 +81,22 @@ internal class RemoteKeyboardVoice(
             override fun settings(data: Bundle) = received {
                 val snapshot = KeyboardSurfaceSettings.decode(data)
                 val firstSnapshot = !ready
-                dictationSettings = snapshot
                 ready = true
                 settings(snapshot)
                 if (firstSnapshot) {
                     send { setVolumeAvailable(it, volumeAvailable) }
                     preparation?.let { (editor, info) -> sendPrepare(editor, info) }
                     pendingStart?.also { pendingStart = null }?.invoke()
-                    stopOnConnect?.let { improve -> send { stop(it, request, improve) } }
+                    stopOnConnect?.let { send { stop(it, request) } }
                 }
             }
 
-            override fun state(id: Long, state: Int, status: String, awake: Boolean, canChangeStyle: Boolean,
-                               stylingNotApplied: Boolean) = received {
+            override fun state(id: Long, state: Int, status: String, awake: Boolean) = received {
                 if (id == 0L || id != request) return@received
                 val next = VoicePhase.entries[state]
                 main.removeCallbacks(startTimeout)
-                val styleCapabilityChanged = captureStyle?.canChange != canChangeStyle
-                captureStyle?.canChange = canChangeStyle
                 if (next == VoicePhase.READY || next == VoicePhase.ERROR) clearRequest()
-                show(next, status, awake, styleCapabilityChanged)
-                if (stylingNotApplied) voiceEditor.signalDictationStylingFailure()
+                show(next, status, awake)
                 releaseIfIdle()
             }
 
@@ -167,16 +124,6 @@ internal class RemoteKeyboardVoice(
             }
 
             override fun volume(gesture: Long, action: Int) = received { handleVolume(gesture, action) }
-
-            override fun improved(id: Long, delivery: Long, status: Int, text: String?) = received {
-                val pending = improvement?.takeIf { it.id == id }
-                val accepted = if (pending == null) false else {
-                    improvement = null
-                    val state = TextImprovementStatus.entries.getOrElse(status) { TextImprovementStatus.FAILED }
-                    runCatching { pending.complete(TextImprovementResult(state, text)) }.getOrDefault(false)
-                }
-                if (delivery != 0L) send { inserted(it, delivery, accepted) }
-            }
         }
 
         override fun onServiceConnected(name: ComponentName, service: IBinder) {
@@ -258,12 +205,9 @@ internal class RemoteKeyboardVoice(
         voiceEditor.beginDictationEditSession()
         request = ++nextRequest
         val id = request
-        val capture = CaptureStyle(trigger, info.packageName, editor)
-        captureStyle = capture
+        activeEditor = editor
         pendingStart = {
-            capture.requestedStyle = if (dictationSettings?.automaticStyle(ime, info, trigger) == true)
-                KeyboardEditStyle.DICTATION else DICTATION_STYLE_OFF
-            sendStart(id, editor, info, fixture, trigger, capture.requestedStyle)
+            sendStart(id, editor, info, fixture, trigger)
         }
         show(VoicePhase.CONNECTING, "Готовлю запись…")
         main.postDelayed(startTimeout, 5_000L)
@@ -277,38 +221,17 @@ internal class RemoteKeyboardVoice(
 
     override val canEditRecordingField: Boolean
         get() = active && (capturing || phase == VoicePhase.CONNECTING) &&
-            captureStyle?.let { voiceEditor.isRecordingEditor(it.editor) } == true
+            activeEditor?.let { voiceEditor.isRecordingEditor(it) } == true
 
-    override fun stop(improve: Boolean) {
+    override fun stop() {
         if (active) {
-            if (ready) send { stop(it, request, improve) } else stopOnConnect = improve
+            if (ready) send { stop(it, request) } else stopOnConnect = true
         }
         discardPreparation()
     }
 
     override fun cancel() {
         if (active) abort("Отменено", VoicePhase.READY) else discardPreparation()
-    }
-
-    override fun improve(text: String, editor: EditorInfo, style: String?, completed: (TextImprovementResult) -> Boolean): (() -> Unit)? {
-        val client = connection?.client ?: return null
-        val engine = remote ?: return null
-        if (!visible || !ready || active || improvement != null) return null
-        val id = ++nextRequest
-        improvement = Improvement(id, completed)
-        try {
-            engine.improve(client, id, editor.packageName.orEmpty(), editor.inputType, editor.imeOptions, text, style)
-        } catch (_: RemoteException) {
-            improvement = null
-            lostEngine()
-            return null
-        }
-        return {
-            if (improvement?.id == id) {
-                improvement = null
-                send { cancelImprovement(it, id) }
-            }
-        }
     }
 
     override fun close() {
@@ -337,14 +260,12 @@ internal class RemoteKeyboardVoice(
     }
 
     private fun disconnect() {
-        improvement = null
         activeEngine.release()
         val previous = connection ?: return
         connection = null
         remote?.let { runCatching { it.detach(previous.client) } }
         remote = null
         ready = false
-        dictationSettings = null
         volume = null
         // Android may reject the bind before registering the connection.
         try {
@@ -366,13 +287,8 @@ internal class RemoteKeyboardVoice(
         activeEngine.release()
         remote = null
         ready = false
-        dictationSettings = null
         volume = null
         preparation = null
-        improvement?.also {
-            improvement = null
-            it.complete(TextImprovementResult(TextImprovementStatus.FAILED))
-        }
         if (active) {
             clearRequest()
             show(VoicePhase.ERROR, "Связь с движком прервалась")
@@ -392,8 +308,8 @@ internal class RemoteKeyboardVoice(
     private fun clearRequest() {
         main.removeCallbacks(startTimeout)
         request = 0L
-        captureStyle = null
         preparation = null
+        activeEditor = null
         activeEngine.release()
         pendingStart = null
         stopOnConnect = null
@@ -403,8 +319,8 @@ internal class RemoteKeyboardVoice(
         if (!visible && !active) disconnect()
     }
 
-    private fun show(next: VoicePhase, status: String, awake: Boolean = false, styleCapabilityChanged: Boolean = false) {
-        val changed = phase != next || message != status || keepScreenOn != awake || styleCapabilityChanged
+    private fun show(next: VoicePhase, status: String, awake: Boolean = false) {
+        val changed = phase != next || message != status || keepScreenOn != awake
         phase = next
         if (changed) {
             message = status
@@ -419,9 +335,9 @@ internal class RemoteKeyboardVoice(
         send { prepare(it, editor, info.packageName, info.inputType, info.imeOptions) }
 
     private fun sendStart(id: Long, editor: Long, info: EditorInfo, pcm: ByteArray?,
-                          trigger: DictationTrigger, style: String?) {
+                          trigger: DictationTrigger) {
         if (pcm == null) {
-            send { start(it, id, editor, info.packageName, info.inputType, info.imeOptions, info.fieldId, null, trigger.ordinal, style) }
+            send { start(it, id, editor, info.packageName, info.inputType, info.imeOptions, info.fieldId, null, trigger.ordinal) }
             return
         }
         val pipe = runCatching { ParcelFileDescriptor.createPipe() }.getOrElse {
@@ -433,7 +349,7 @@ internal class RemoteKeyboardVoice(
         fixtureWriter.launch {
             runCatching { output.use { it.write(pcm) } }
         }.invokeOnCompletion { runCatching { output.close() } }
-        read.use { fd -> send { start(it, id, editor, info.packageName, info.inputType, info.imeOptions, info.fieldId, fd, trigger.ordinal, style) } }
+        read.use { fd -> send { start(it, id, editor, info.packageName, info.inputType, info.imeOptions, info.fieldId, fd, trigger.ordinal) } }
     }
 
     private fun handleVolume(gesture: Long, action: Int) {

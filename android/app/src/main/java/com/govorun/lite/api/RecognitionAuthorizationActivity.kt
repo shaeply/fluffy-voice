@@ -113,11 +113,10 @@ private fun AuthorizationDialog(
     onDismiss: () -> Unit,
     onApprove: () -> Unit,
 ) {
-    val smart = request.pending.scopes and RecognitionApi.SCOPE_SMART_FUNCTIONS != 0
     val volumeKey = request.pending.scopes and RecognitionApi.SCOPE_VOLUME_KEY != 0
     ProductAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (volumeKey) "Отдать кнопку громкости?" else if (smart) "Разрешить умные функции?" else "Разрешить распознавание?") },
+        title = { Text(if (volumeKey) "Отдать кнопку громкости?" else "Разрешить распознавание?") },
         text = {
             Column {
                 Row(
@@ -146,9 +145,6 @@ private fun AuthorizationDialog(
                     text = if (volumeKey) {
                         "На заблокированном экране удержание «−» будет записывать заметку в ${request.identity.label}, " +
                             "пока вы держите кнопку. Короткое нажатие — обычная громкость; во время звонка и музыки кнопка не перехватывается."
-                    } else if (smart) {
-                        "${request.identity.label} сможет отправлять тексты заметок на улучшение текста Говоруна " +
-                            "через ваш аккаунт. Звук не отправляется."
                     } else {
                         "${request.identity.label} передаст голос в «Говорун» и получит " +
                             "распознанный текст. Аудио обрабатывается на устройстве, не сохраняется " +
@@ -162,12 +158,9 @@ private fun AuthorizationDialog(
                     text = if (volumeKey) {
                         "Кнопку обрабатывает Говорун. Приложение получает команды «начать» и «закончить». " +
                             "Выключить — в настройках Говоруна или в «API для приложений»."
-                    } else if (smart) {
-                        "Улучшения расходуют те же лимиты, что и диктовка со стилем. " +
-                            "Отключить можно в «API для приложений»."
                     } else {
-                        "Разрешение относится только к локальному распознаванию. Оно не даёт " +
-                            "доступ к вашему аккаунту, подписке или онлайн-стилизации."
+                        "Разрешение относится только к локальному распознаванию: аудио " +
+                            "обрабатывается на устройстве и не отправляется в интернет."
                     },
                     modifier = Modifier.padding(top = ProductTokens.Spacing.Md),
                     style = MaterialTheme.typography.bodySmall,

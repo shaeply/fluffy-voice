@@ -15,9 +15,9 @@ internal fun KeyboardHeader.beginHeldRecording(trigger: DictationTrigger) {
     try { holdStart(trigger) } finally { startingHold = false }
 }
 
-internal fun KeyboardHeader.finishRecording(improve: Boolean = false) {
+internal fun KeyboardHeader.finishRecording() {
     recordingReleasePending = true
-    holdStop(improve)
+    holdStop()
 }
 
 internal fun KeyboardHeader.canHold() = voiceAvailable && (phase == VoicePhase.READY || phase == VoicePhase.ERROR)

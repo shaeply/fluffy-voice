@@ -44,11 +44,6 @@ data class SettingsUiState(
     val modelUnloadMinutes: Int = 0,
     val copyBirdDictationOnFailure: Boolean = false,
     val rememberLastDictation: Boolean = true,
-    val noNetworkInRoaming: Boolean = true,
-    val offline: Boolean = false,
-    val signedIn: Boolean = false,
-    val selfHosted: Boolean = false,
-    val birdSelectionEdit: Boolean = false,
     /** The documents base did not open: settings read as defaults and are not kept. */
     val storageUnavailable: Boolean = false,
 ) {
@@ -62,7 +57,7 @@ data class SettingsUiState(
             bubbleSize = Prefs.BUBBLE_SIZE_DEFAULT,
             bubbleAlpha = Prefs.BUBBLE_ALPHA_DEFAULT,
             edgeMargin = Prefs.BUBBLE_EDGE_MARGIN_DEFAULT,
-            recordingMode = RecordingModePrefs.defaultMode(),
+            recordingMode = RecordingModePrefs.AFTER_PAUSE,
             haptics = false,
             positionLocked = false,
             pause = Prefs.PAUSE_DEFAULT,
@@ -94,15 +89,10 @@ sealed interface SettingsEvent {
     data class Change(val value: SettingsChange) : SettingsEvent
     data class SetCompactOnVolumeHold(val enabled: Boolean) : SettingsEvent
     data class SetFullKeyboardInSearch(val enabled: Boolean) : SettingsEvent
-    data class SetOffline(val enabled: Boolean) : SettingsEvent
-    data object OpenStylization : SettingsEvent
-    data object OpenAccount : SettingsEvent
-    data object OpenSubscription : SettingsEvent
     data object OpenDictionary : SettingsEvent
     data object OpenAppFilter : SettingsEvent
     data object OpenBenchmark : SettingsEvent
     data object OpenReview : SettingsEvent
-    data object OpenProducts : SettingsEvent
     data object OpenAuthorizedApps : SettingsEvent
     data object OpenAccessibility : SettingsEvent
     data object OpenDictationSurface : SettingsEvent
@@ -119,13 +109,10 @@ sealed interface SettingsEvent {
 
     val updatesSnapshot: Boolean
         get() = this !is Back &&
-            this !is OpenStylization &&
-            this !is OpenAccount &&
-            this !is OpenSubscription &&
             this !is OpenDictionary &&
             this !is OpenAppFilter &&
             this !is OpenBenchmark &&
-            this !is OpenReview && this !is OpenProducts &&
+            this !is OpenReview &&
             this !is OpenAuthorizedApps &&
             this !is OpenAccessibility &&
             this !is OpenDictationSurface &&

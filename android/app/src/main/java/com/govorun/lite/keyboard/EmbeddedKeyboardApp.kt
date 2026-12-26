@@ -17,8 +17,6 @@ import com.govorun.lite.R
 import com.govorun.lite.overlay.KeyboardBirdView
 import com.govorun.lite.ui.MainActivity
 import com.govorun.lite.ui.SettingsActivity
-import com.govorun.lite.ui.StylizationActivity
-import com.govorun.lite.ui.SubscriptionActivity
 import com.govorun.lite.ui.design.GovorunTheme
 import com.govorun.lite.service.VolumeDictationTarget
 import com.govorun.lite.stats.AndroidStatsRecorder
@@ -51,7 +49,7 @@ class EmbeddedKeyboardApp : LiteApp(), EmbeddedVoiceProvider, ru.govorun.keyboar
 
     override fun onCreate() {
         super.onCreate()
-        if (shouldInitializeMainProcess()) KeyboardDictationDefault.migrate(this, ru.govorun.keyboard.Appearance.prefs(this)) else {
+        if (!shouldInitializeMainProcess()) {
             surfaceSettings.value = KeyboardSurfaceSettings.decode(KeyboardSurfaceSettings.read(this))
         }
     }
@@ -76,31 +74,12 @@ class EmbeddedKeyboardApp : LiteApp(), EmbeddedVoiceProvider, ru.govorun.keyboar
         context.startActivity(intent)
     }
 
-    override fun openKeyboardEditAccess(context: Context, subscription: Boolean) {
-        val destination = if (subscription) SubscriptionActivity::class.java else StylizationActivity::class.java
-        val intent = Intent(context, destination)
-        if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
-    }
-
     override fun compactKeyboardOnVolumeHold() = surfaceSettings.value.compactOnVolumeHold
     override val keyboardControlsOnLeft get() = surfaceSettings.value.birdOnLeft
 
-    private val defaultEditStyles by lazy { defaultKeyboardEditingStyles(this) }
-
-    override val keyboardEditMinimumCharacters by lazy { SharedDictationRules.minimumCharacters }
-    override val keyboardEditMaximumCharacters get() = SharedDictationRules.maximumCharacters
-    override val keyboardSmartEditsAvailable get() = surfaceSettings.value.smartEditsAvailable
-    override val keyboardEditNetworkBlock get() = surfaceSettings.value.editNetworkBlock
-    override val keyboardEditNeedsSubscription get() = surfaceSettings.value.editNeedsSubscription
-    override val keyboardUsesOwnServer get() = surfaceSettings.value.selfHostedEdits
-    override fun keyboardEditStyles() = surfaceSettings.value.let {
-        if (it.selfHostedEdits) it.editStyles else it.editStyles.ifEmpty { defaultEditStyles }
-    }
-
     override suspend fun keyboardToolbarSettings() = withContext(Dispatchers.IO) {
         runCatching { KeyboardStyleCatalogProvider.read(this@EmbeddedKeyboardApp) }.getOrNull()
-            ?: KeyboardToolbarSnapshot(keyboardEditStyles(), keyboardControlsOnLeft, keyboardUsesOwnServer)
+            ?: KeyboardToolbarSnapshot(keyboardControlsOnLeft)
     }
 
     override suspend fun setKeyboardControlsOnLeft(onLeft: Boolean): Boolean {
@@ -140,12 +119,12 @@ class EmbeddedKeyboardApp : LiteApp(), EmbeddedVoiceProvider, ru.govorun.keyboar
         override var onLeft: Boolean = false
             private set
 
-        override fun render(phase: VoicePhase, foreground: Int, background: Int, themedRecordingInk: Int?, automatic: Boolean) {
+        override fun render(phase: VoicePhase, foreground: Int, background: Int, themedRecordingInk: Int?) {
             onLeft = surfaceSettings.value.birdOnLeft
             face.render(foreground, background,
                 active = phase == VoicePhase.CONNECTING || phase == VoicePhase.LISTENING,
                 listen = phase == VoicePhase.LISTENING, failed = phase == VoicePhase.ERROR,
-                themedRecordingInk = themedRecordingInk, automatic = automatic, selfHosted = keyboardUsesOwnServer)
+                themedRecordingInk = themedRecordingInk)
         }
     }
 

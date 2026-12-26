@@ -5,56 +5,31 @@ import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.govorun.lite.diagnostics.LifecycleDiagnosticReason
-import com.govorun.lite.model.stylization.StylizationInputMode
-import com.govorun.lite.stylization.ManualTextStyles
-import com.govorun.lite.stylization.LocalDiagnosticJournal
-import com.govorun.lite.stylization.StylizationCoordinator
-import com.govorun.lite.stylization.PreparedStylesConnection
+import com.govorun.lite.diagnostics.LifecycleJournal
+import com.govorun.lite.shared.SharedDictationDelivery
 import com.govorun.lite.transcriber.Dictionary
 import com.govorun.lite.util.VoiceMarkerPrefs
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
 /** Owns recognized speech up to delivery. Never rewrites a fragment in the external editor. */
 internal class BirdDictationDelivery(
     private val service: AccessibilityService,
     mode: BubbleOverlayController.RecordingUiMode,
     private val currentTarget: () -> BirdInsertionTarget?,
-    coordinator: StylizationCoordinator,
-    private val scope: CoroutineScope,
     private val paste: (String, BirdInsertionTarget) -> Boolean,
-    fallback: () -> Unit,
     private val clipboard: BirdClipboardDelivery? = null,
 ) {
-    private val held = mode == BubbleOverlayController.RecordingUiMode.HOLD
     private val sourceInfo = currentTarget()?.takeIf { it.allowsProcessing }?.info
-    val style = sourceInfo?.let { BirdRecordingStyle.start(service, it, held) }
     private var destination: BirdInsertionTarget? = null
-    private var destinationStyle: BirdRecordingStyle? = null
     private var invalid = false
     private var discarded = false
     private var releaseTime: Long? = null
     private var targetFailureReported = false
     private val marker = StreamingVoiceMarker(VoiceMarkerPrefs.deliveryMarker(service))
-    private val transcript = TranscriptDeliverySession(
-        mode != BubbleOverlayController.RecordingUiMode.LEGACY || style?.enabled == true,
-    )
+    private val transcript = TranscriptDeliverySession(mode != BubbleOverlayController.RecordingUiMode.LEGACY)
     val deferred get() = transcript.deferred
     private val prefix = StringBuilder()
     private var finalCaret: Pair<Int, Int>? = null
     private var textAtRelease: String? = null
-    private val delivery = createStylizedTextDelivery(service,
-        process = { text, _, _ ->
-            coordinator.processDictationOverride(text, ManualTextStyles.DICTATION, destinationStyle?.app)
-        },
-        insert = ::insertFinal,
-        reportClientOutcome = { pass, outcome, latency ->
-            scope.launch(Dispatchers.IO) { coordinator.reportClientOutcome(pass, outcome, latency) }
-        },
-        showFallback = fallback,
-        canRemember = ::canRemember,
-    )
 
     private fun canRemember(): Boolean {
         if (sourceInfo == null || discarded || destination?.allowsProcessing == false) return false
@@ -74,7 +49,6 @@ internal class BirdDictationDelivery(
         if (source == node && source.refresh() && source.text?.toString() != textAtRelease) invalid = true
     }
 
-    fun prepare() { if (style?.enabled == true) transcript.connection = PreparedStylesConnection(scope) }
     fun discard() { discarded = true; invalid = true; transcript.discard() }
 
     fun sealTarget() {
@@ -86,16 +60,12 @@ internal class BirdDictationDelivery(
         if (!deferred) return
         finalCaret = caret(target.node)
         textAtRelease = target.node?.text?.toString()
-        if (style?.enabled == true && target.allowsProcessing) {
-            destinationStyle = BirdRecordingStyle.start(service, target.info, held)
-                ?.takeIf { it.automaticServer == style.automaticServer }
-        }
     }
 
     private fun failedTarget() {
         if (discarded || targetFailureReported) return
         targetFailureReported = true
-        LocalDiagnosticJournal.record(service, LifecycleDiagnosticReason.BIRD_INSERTION_UNAVAILABLE)
+        LifecycleJournal.record(service, LifecycleDiagnosticReason.BIRD_INSERTION_UNAVAILABLE)
     }
 
     suspend fun accept(text: String) {
@@ -154,13 +124,14 @@ internal class BirdDictationDelivery(
                         return
                     }
                 }
-                val improve = !targetUnavailable && current != null && current.allowsProcessing &&
-                    destinationStyle?.takeIf { it.enabled }
-                        ?.let { it == BirdRecordingStyle.start(service, current.info, held) } == true
-                transcript.deliver {
-                    delivery.deliver(text, StylizationInputMode.CONFIRM, appendVoiceMarker = true,
-                        plain = !improve,
-                        timing = timing, rememberOnInsertionFailure = true)
+                val applied = Dictionary.applyReplacements(service, text)
+                timing?.process(applied.length)
+                val plan = SharedDictationDelivery.prepare(applied, applied,
+                    VoiceMarkerPrefs.deliveryMarker(service), fallback = false, hasOutcomePass = false, latencyKnown = false)
+                timing?.result(plan.text.length)
+                if (plan.insert && insertFinal(plan.text) && canRemember()) {
+                    LastDictation.remember(service, plan.text)
+                    timing?.insertionFinished()
                 }
             } else {
                 text?.let { marker.accept(it)?.let { chunk -> insertStream(Dictionary.applyReplacements(service, chunk)) } }
@@ -168,6 +139,6 @@ internal class BirdDictationDelivery(
                 marker.suffix(true)?.let { insertStream(it, recoverOnFailure = false) }
             }
             if (!discarded) clipboard?.publish()
-        } finally { transcript.connection?.close() }
+        }
     }
 }

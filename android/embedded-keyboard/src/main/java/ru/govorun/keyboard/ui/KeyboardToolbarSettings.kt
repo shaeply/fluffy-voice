@@ -30,7 +30,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -73,18 +72,16 @@ import ru.govorun.keyboard.R
 
 @Composable
 internal fun KeyboardToolbarSettings(
-    prefs: SharedPreferences, provider: EmbeddedVoiceProvider, onEditShortcut: (KeyboardStyleShortcut) -> Unit,
+    prefs: SharedPreferences, provider: EmbeddedVoiceProvider,
 ) {
     var toolbar by remember(provider) {
-        mutableStateOf(KeyboardToolbarSnapshot(provider.keyboardEditStyles(), provider.keyboardControlsOnLeft, provider.keyboardUsesOwnServer))
+        mutableStateOf(KeyboardToolbarSnapshot(provider.keyboardControlsOnLeft))
     }
     var sideEditable by remember(provider) { mutableStateOf(false) }
     LaunchedEffect(provider) {
         toolbar = provider.keyboardToolbarSettings()
         sideEditable = true
     }
-    val catalog = toolbar.styles
-    val selfHosted = toolbar.selfHosted
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var choosingSide by remember { mutableStateOf(false) }
@@ -93,29 +90,25 @@ internal fun KeyboardToolbarSettings(
     val right = stringResource(R.string.keyboard_command_align_end)
     val sideLabel: (Boolean) -> String = { onLeft -> if (onLeft) left else right }
     val palette = Appearance.palette(context)
-    var layout by remember(prefs, selfHosted) {
-        KeyboardCommandLayout.splitLegacyLayout(prefs)
-        mutableStateOf(KeyboardCommandLayout.read(prefs, selfHosted))
+    var layout by remember(prefs) {
+        mutableStateOf(KeyboardCommandLayout.read(prefs))
     }
-    var revision by remember(prefs, selfHosted) { mutableIntStateOf(0) }
-    val shortcuts = remember(prefs, catalog, revision) { KeyboardEditingStyles.shortcuts(prefs, catalog) }
-    var choosingStyle by remember { mutableStateOf(false) }
+    var revision by remember(prefs) { mutableIntStateOf(0) }
     var confirmReset by remember { mutableStateOf(false) }
-    val customized = remember(prefs, selfHosted, revision) {
-        layout != KeyboardCommandLayout.defaults() || prefs.all.keys.any { KeyboardEditingStyles.isShortcutPreference(it, selfHosted) }
+    val customized = remember(prefs, revision) {
+        layout != KeyboardCommandLayout.defaults()
     }
-    fun save(next: KeyboardCommandLayout, editShortcut: (SharedPreferences.Editor) -> Unit = {}) {
+    fun save(next: KeyboardCommandLayout) {
         val editor = prefs.edit()
-        editShortcut(editor)
-        next.write(editor, selfHosted).apply()
+        next.write(editor).apply()
         layout = next
         revision++
     }
-    val active = layout.items(shortcuts, selfHosted = selfHosted)
+    val active = layout.items()
     val move: (Int, Int) -> Unit = { from, to -> save(layout.move(active, from, to)) }
     Column(verticalArrangement = Arrangement.spacedBy(ProductTokens.Spacing.Lg)) {
-        ToolbarCaption(stringResource(if (selfHosted) R.string.keyboard_own_command_preview else R.string.keyboard_command_preview))
-        ToolbarPreview(layout, active, palette, toolbar.birdOnLeft, move, onEditShortcut)
+        ToolbarCaption(stringResource(R.string.keyboard_command_preview))
+        ToolbarPreview(layout, palette, toolbar.birdOnLeft, move)
         SettingsCells(1) {
             SettingsLinkRow(title = sideTitle, value = sideLabel(toolbar.birdOnLeft), enabled = sideEditable,
                 onClick = { choosingSide = true })
@@ -156,40 +149,24 @@ internal fun KeyboardToolbarSettings(
         }
     }
     if (active.isNotEmpty()) {
-        KeyboardReorderRows(active, stringResource(R.string.keyboard_command_active), label = { it.name(context) },
+        KeyboardReorderRows(active, stringResource(R.string.keyboard_command_active), label = { context.getString(it.label) },
             move = move) { item, modifier, handle ->
-            CommandRow(item, palette, modifier) {
-                if (item is KeyboardToolbarItem.Style) {
-                    IconButton(onClick = { onEditShortcut(item.shortcut) }) {
-                        Icon(painterResource(R.drawable.ic_clipboard_edit),
-                            stringResource(R.string.keyboard_shortcut_customize, item.name(context)), Modifier.size(20.dp))
-                    }
-                }
+            CommandRow(item, modifier) {
                 handle()
                 IconButton(onClick = {
-                    when (item) {
-                        is KeyboardToolbarItem.Command -> save(layout.hide(item.command))
-                        is KeyboardToolbarItem.Style -> save(layout.remove(item.shortcut)) { editor ->
-                            KeyboardEditingStyles.removeShortcut(editor, item.shortcut)
-                        }
-                    }
+                    save(layout.hide(item))
                 }) {
                     Icon(PhosphorIcons.Regular.MinusCircle,
-                        stringResource(R.string.keyboard_command_remove, item.name(context)), Modifier.size(21.dp))
+                        stringResource(R.string.keyboard_command_remove, context.getString(item.label)), Modifier.size(21.dp))
                 }
             }
         }
     }
     val available = layout.commands - layout.visible.toSet()
-    val unassigned = catalog.filter { style -> shortcuts.none { it.style.id == style.id } }
-    val rows = available.size + if (unassigned.isEmpty()) 0 else 1
-    SettingsCells(rows, title = stringResource(R.string.keyboard_command_available)) { index ->
-        if (index == available.size) {
-            SettingsLinkRow(PhosphorIcons.Regular.PlusCircle, stringResource(R.string.keyboard_shortcut_add),
-                onClick = { choosingStyle = true })
-        } else {
+    if (available.isNotEmpty()) {
+        SettingsCells(available.size, title = stringResource(R.string.keyboard_command_available)) { index ->
             val command = available[index]
-            CommandRow(KeyboardToolbarItem.Command(command, selfHosted), palette) {
+            CommandRow(command) {
                 IconButton(onClick = { save(layout.show(command)) }) {
                     Icon(PhosphorIcons.Regular.PlusCircle,
                         stringResource(R.string.keyboard_command_add, stringResource(command.label)), Modifier.size(21.dp))
@@ -211,21 +188,15 @@ internal fun KeyboardToolbarSettings(
             confirmButton = {
                 TextButton(onClick = {
                     val editor = prefs.edit()
-                    KeyboardCommandLayout.reset(editor, selfHosted)
-                    KeyboardEditingStyles.resetShortcuts(prefs, editor, selfHosted)
+                    KeyboardCommandLayout.reset(editor)
                     editor.apply()
-                    layout = KeyboardCommandLayout.read(prefs, selfHosted)
+                    layout = KeyboardCommandLayout.read(prefs)
                     revision++
                     confirmReset = false
                 }) { Text(stringResource(R.string.keyboard_toolbar_reset_confirm)) }
             },
             dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(stringResource(android.R.string.cancel)) } },
         )
-    }
-    if (choosingStyle) ChooseKeyboardShortcutStyle(unassigned, onDismiss = { choosingStyle = false }) { style ->
-        val shortcut = KeyboardStyleShortcut(style)
-        save(layout.add(shortcut)) { editor -> KeyboardEditingStyles.saveShortcut(editor, shortcut) }
-        choosingStyle = false
     }
 }
 
@@ -239,8 +210,7 @@ private fun ToolbarCaption(text: String) {
 
 @Composable
 private fun CommandRow(
-    item: KeyboardToolbarItem,
-    palette: Palette,
+    command: KeyboardCommand,
     modifier: Modifier = Modifier,
     actions: @Composable () -> Unit,
 ) {
@@ -250,10 +220,8 @@ private fun CommandRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(ProductTokens.Spacing.Lg),
     ) {
-        val tint = if (item is KeyboardToolbarItem.Style && item.shortcut.tone != ShortcutTone.THEME)
-            Color(item.ink(palette)) else MaterialTheme.colorScheme.onSurfaceVariant
-        Icon(painterResource(item.icon), null, Modifier.size(22.dp), tint = tint)
-        Text(item.name(LocalContext.current), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Icon(painterResource(command.icon), null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(LocalContext.current.getString(command.label), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
         actions()
     }
 }
@@ -261,11 +229,9 @@ private fun CommandRow(
 @Composable
 private fun ToolbarPreview(
     layout: KeyboardCommandLayout,
-    items: List<KeyboardToolbarItem>,
     palette: Palette,
     birdOnLeft: Boolean,
     onMove: (Int, Int) -> Unit,
-    onEdit: (KeyboardStyleShortcut) -> Unit,
 ) {
     val ink = Color(palette.muted)
     val slot = ProductTokens.Size.TouchTarget
@@ -285,7 +251,7 @@ private fun ToolbarPreview(
                     KeyboardCommandPosition.END -> Alignment.CenterEnd
                 }
                 Box(Modifier.weight(1f).height(44.dp).clipToBounds(), contentAlignment = alignment) {
-                    PreviewCommands(items, palette, onMove, onEdit)
+                    PreviewCommands(layout.items(), palette, onMove)
                 }
                 PreviewIcon(if (birdAtStart) R.drawable.ic_keyboard_tools else R.drawable.ic_govorun_bird, ink, 36.dp)
             }
@@ -308,30 +274,24 @@ private fun ToolbarPreview(
 
 @Composable
 private fun PreviewCommands(
-    items: List<KeyboardToolbarItem>,
+    items: List<KeyboardCommand>,
     palette: Palette,
     onMove: (Int, Int) -> Unit,
-    onEdit: (KeyboardStyleShortcut) -> Unit,
 ) {
     val move by rememberUpdatedState(onMove)
     val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
     val width = ProductTokens.Size.TouchTarget
     Row(Modifier.horizontalScroll(rememberScrollState())) {
-        items.forEachIndexed { index, item -> key(item.key) {
+        items.forEachIndexed { index, command -> key(command.name) {
             var dragging by remember { mutableStateOf(false) }
             var offset by remember { mutableFloatStateOf(0f) }
-            val name = item.name(LocalContext.current)
-            val click = if (item is KeyboardToolbarItem.Style) {
-                val editLabel = stringResource(R.string.keyboard_shortcut_customize, name)
-                Modifier.clickable(onClickLabel = editLabel) { onEdit(item.shortcut) }
-            } else Modifier
-            PreviewIcon(item.icon, Color(item.ink(palette)), width,
+            val name = LocalContext.current.getString(command.label)
+            PreviewIcon(command.icon, Color(palette.muted), width,
                 modifier = Modifier.zIndex(if (dragging) 1f else 0f)
                     .offset { IntOffset(offset.roundToInt(), 0) }
                     .background(if (dragging) Color(palette.key) else Color.Transparent, RoundedCornerShape(8.dp))
-                    .then(click)
                     .semantics { contentDescription = name }
-                    .pointerInput(item.key, index, items.size, direction) {
+                    .pointerInput(command.name, index, items.size, direction) {
                         val slotPx = width.toPx()
                         detectDragGesturesAfterLongPress(
                             onDragStart = { dragging = true },

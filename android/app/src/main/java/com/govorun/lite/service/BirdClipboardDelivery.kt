@@ -55,7 +55,7 @@ internal class BirdClipboardDelivery(
         val app = root?.packageName?.toString()
         val node = if (root == null) service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
             else root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-        if (BirdRecordingStyle.sensitive(root) || BirdRecordingStyle.sensitive(node)) return false
+        if (InputFieldFilter.isPasswordField(info) || node?.isPassword == true) return false
         val editor = activeEditor()?.takeIf { app == null || it.packageName == app }
             ?: InputFieldFilter.editorInfoFromNode(node)
         return !InputFieldFilter.isPasswordField(editor)

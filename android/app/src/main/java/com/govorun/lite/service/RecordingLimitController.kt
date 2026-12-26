@@ -21,7 +21,7 @@ internal class RecordingLimitController(
         stopRecording(false)
     }
     private val warning = Runnable {
-        showNotice(R.string.stylization_recording_limit_warning)
+        showNotice(R.string.recording_limit_warning)
         warningFeedback()
     }
 

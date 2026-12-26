@@ -34,23 +34,6 @@ internal fun drawDrawable(
     drawable.alpha = 255
 }
 
-internal class BirdImprovementMarks(context: android.content.Context) {
-    private val official = context.getDrawable(com.product.ui.R.drawable.ic_keyboard_text_official)?.mutate()
-    private val own = context.getDrawable(com.product.ui.R.drawable.ic_keyboard_text_own)?.mutate()
-    fun forServer(selfHosted: Boolean): Drawable? = if (selfHosted) own else official
-}
-
-/** Draw the badge portion of the edit vector at the same raster size as the toolbar action. */
-internal fun drawImprovementMark(canvas: Canvas, badge: Drawable?, x: Float, y: Float, side: Int, tint: Int) {
-    badge ?: return
-    val saved = canvas.save()
-    canvas.translate((x - side / 2f).toInt().toFloat(), (y - side / 2f).toInt().toFloat())
-    canvas.clipRect(side * 16f / 24, 0f, side.toFloat(), side / 2f)
-    badge.setBounds(0, 0, side, side)
-    badge.setTint(tint)
-    badge.draw(canvas)
-    canvas.restoreToCount(saved)
-}
 
 internal inline fun withPaintAlpha(paint: Paint, alpha: Int, block: () -> Unit) {
     val previous = paint.alpha

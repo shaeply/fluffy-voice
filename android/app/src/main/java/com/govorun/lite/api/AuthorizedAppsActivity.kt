@@ -60,7 +60,6 @@ class AuthorizedAppsActivity : ComponentActivity() {
                     onBack = ::finish,
                     onRevoke = ::revoke,
                     onVolumeKey = ::setVolumeKey,
-                    onSmart = ::setSmart,
                 )
             }
         }
@@ -84,20 +83,14 @@ class AuthorizedAppsActivity : ComponentActivity() {
                     packageManager.getApplicationIcon(packageName)
                 }.getOrNull(),
                 recognition = store.scopes(packageName) and RecognitionApi.SCOPE_LOCAL_RECOGNITION != 0,
-                echo = identity?.let(com.govorun.lite.api.smart.EchoApp::matches) == true,
+                echo = false,
                 volumeKey = store.scopes(packageName) and RecognitionApi.SCOPE_VOLUME_KEY != 0,
-                smart = store.scopes(packageName) and RecognitionApi.SCOPE_SMART_FUNCTIONS != 0,
             )
         }
     }
 
     private fun setVolumeKey(packageName: String, enabled: Boolean) {
         RecognitionApiControl.setVolumeKey(this, packageName, enabled)
-        refresh()
-    }
-
-    private fun setSmart(packageName: String, enabled: Boolean) {
-        RecognitionApiControl.setSmartFunctions(this, packageName, enabled)
         refresh()
     }
 
@@ -115,8 +108,6 @@ private data class ApprovedApp(
     /** Говорун Эхо: the one app that may record by the volume key on the lock screen. */
     val echo: Boolean = false,
     val volumeKey: Boolean = false,
-    /** The person once pressed a smart function in the app, so its own tasks (итоги of a new note) go by themselves. */
-    val smart: Boolean = false,
 )
 
 @Composable
@@ -128,7 +119,6 @@ private fun AuthorizedAppsScreen(
     onBack: () -> Unit,
     onRevoke: (String) -> Unit,
     onVolumeKey: (String, Boolean) -> Unit,
-    onSmart: (String, Boolean) -> Unit,
 ) {
     ProductScaffold(
         title = "API для приложений",
@@ -148,7 +138,7 @@ private fun AuthorizedAppsScreen(
                     ProductDivider()
                     SettingsInfoRow(
                         title = "Только локальное распознавание",
-                        summary = "Приложения получают только распознавание на устройстве: без аккаунта, подписки и онлайн-стилизации. Собственная запись Говоруна всегда имеет приоритет.",
+                        summary = "Приложения получают только распознавание на устройстве. Собственная запись Говоруна всегда имеет приоритет.",
                     )
                 }
             }
@@ -173,12 +163,6 @@ private fun AuthorizedAppsScreen(
                                     onCheckedChange = { onVolumeKey(app.packageName, it) },
                                 )
                                 if (keyUnavailable) VolumeKeyRecoveryRow(serviceEnabled, onOpenAccessibility)
-                                SettingsSwitchRow(
-                                    title = "Умные функции сами",
-                                    summary = "Итоги новых заметок через аккаунт Говоруна. Включается после первого нажатия «Итоги» или «Улучшить» в Эхе",
-                                    checked = app.smart,
-                                    onCheckedChange = { onSmart(app.packageName, it) },
-                                )
                             }
                         }
                     }

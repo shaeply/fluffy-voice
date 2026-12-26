@@ -32,7 +32,7 @@ internal fun TodayInputMetric(state: StatisticsState, onOpenStatistics: () -> Un
 }
 
 @Composable
-internal fun InputStatisticsScreen(state: StatisticsState, back: () -> Unit, sync: (() -> Unit)?) {
+internal fun InputStatisticsScreen(state: StatisticsState, back: () -> Unit) {
     val input = state.input
     val week = input.week
     val voice = state.dailyVoiceWords()
@@ -43,7 +43,7 @@ internal fun InputStatisticsScreen(state: StatisticsState, back: () -> Unit, syn
             .padding(productScreenPadding()), verticalArrangement = Arrangement.spacedBy(ProductTokens.Spacing.Section)) {
             WeeklyActivityChart(voice, input.days.map { it.keys }, input.today)
             SettingsSection("За 7 дней") {
-                SettingsSummaryRow("Голосом", voice.sum().wordsLabel(), summary = if (state.hasAccountVoice) "В аккаунте · ${speech.speechDurationLabel()}" else speech.speechDurationLabel())
+                SettingsSummaryRow("Голосом", voice.sum().wordsLabel(), summary = speech.speechDurationLabel())
                 ProductDivider()
                 val keyboardNote = when {
                     week.characters > 0 -> "Знаков на этом телефоне · ${number(week.characters)}"
@@ -64,7 +64,6 @@ internal fun InputStatisticsScreen(state: StatisticsState, back: () -> Unit, syn
                     SettingsSummaryRow("На клавиатуре этого телефона", input.total.keys.wordsLabel())
                 }
             }
-            if (sync != null) TextButton(onClick = sync) { Text("Сохранить статистику диктовки в аккаунте") }
         }
     }
 }

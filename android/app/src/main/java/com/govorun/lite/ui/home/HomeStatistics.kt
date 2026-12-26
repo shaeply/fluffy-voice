@@ -34,18 +34,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.govorun.lite.ui.DataSyncDecision
 import com.product.ui.productCardColors
 import com.product.ui.SettingsSection
 import com.product.ui.SettingsSummaryRow
 import com.product.ui.ProductDivider
-import com.product.ui.ProductModalSheet
 import com.product.ui.FeedSectionHeader
 import com.product.ui.ProductTokens
 import java.text.NumberFormat
@@ -57,11 +53,8 @@ import java.util.Locale
 @Composable
 internal fun StatisticsCard(
     state: StatisticsState,
-    syncDecisionPending: Boolean = false,
-    onEvent: (HomeEvent) -> Unit = {},
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    var showSyncDecision by rememberSaveable { mutableStateOf(false) }
     val summary = state.toSummary()
 
     Card(
@@ -79,34 +72,6 @@ internal fun StatisticsCard(
             Column {
                 CompactDivider()
                 StatisticsDetails(summary, state.wordHistory)
-            }
-        }
-        if (syncDecisionPending) {
-            TextButton(
-                onClick = { showSyncDecision = true },
-                modifier = Modifier.padding(horizontal = ProductTokens.Spacing.Lg),
-            ) { Text("Сохранить данные в аккаунте") }
-        }
-    }
-    StatisticsSyncDecision(syncDecisionPending && showSyncDecision, { showSyncDecision = false }, onEvent)
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun StatisticsSyncDecision(visible: Boolean, onDismiss: () -> Unit, onEvent: (HomeEvent) -> Unit) {
-    if (visible) {
-        ProductModalSheet(onDismissRequest = { onDismiss() }) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(ProductTokens.Spacing.Section)) {
-                DataSyncDecision(
-                    onMergeLocalData = {
-                        onDismiss()
-                        onEvent(HomeEvent.MergeAccountData)
-                    },
-                    onKeepLocalData = {
-                        onDismiss()
-                        onEvent(HomeEvent.KeepAccountDataLocal)
-                    },
-                )
             }
         }
     }

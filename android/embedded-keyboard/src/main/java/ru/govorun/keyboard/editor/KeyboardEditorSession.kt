@@ -74,7 +74,6 @@ internal fun KeyboardService.invalidateEditor(preserveTypedWord: Boolean = false
     if (surfaceInitialized) surface.cancelEditorGesture()
     if (headerInitialized) header.deleteGesture.cancel(header.deleteButton)
     if (rootInitialized) root.keepScreenOn = false
-    resetTextImprovement()
     editing.reset()
     closeToolPanel()
     clearEditorAction()

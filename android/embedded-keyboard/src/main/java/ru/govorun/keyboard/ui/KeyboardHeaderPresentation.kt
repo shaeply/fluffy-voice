@@ -10,11 +10,8 @@ import android.view.View.MeasureSpec
 import android.view.View.VISIBLE
 import android.widget.*
 import androidx.core.graphics.ColorUtils
-import com.product.ui.improvementIconInk
 import kotlin.math.roundToInt
-import ru.govorun.keyboard.editor.KeyboardContextualEdit
 import ru.govorun.keyboard.editor.compactEditorAction
-import ru.govorun.keyboard.editor.keyboardTextEditIcon
 import ru.govorun.keyboard.*
 import ru.govorun.keyboard.R
 
@@ -39,9 +36,7 @@ internal fun KeyboardHeader.layoutHeaderChildren(changed: Boolean, l: Int, t: In
         place(recordingBar, 0f, 0f)
         place(cancelButton, compactEdge + birdSlot)
         place(collapseButton, compactEdge)
-        place(compactEdit.view, compactEdge + birdSlot)
         place(dictationButton, middle)
-        place(restoreButton, compactEdge + birdSlot)
         recordingBar.setOrigin(bird.view.left + bird.view.width / 2f, cancelButton.left + cancelButton.width / 2f,
             bird.view.top + bird.view.height / 2f)
         recordingBar.setLightBounds(0, rowHeight, 0f, extendHalo = true)
@@ -73,8 +68,6 @@ private fun KeyboardHeader.layoutCompactControls(top: Int, row: Int, vertical: B
     val progressSpec = MeasureSpec.makeMeasureSpec(progressSize, MeasureSpec.EXACTLY)
     compactProgress.measure(progressSpec, progressSpec)
     place(compactProgress, birdIndex)
-    place(restoreButton, 1)
-    place(compactEdit.view, 1)
     place(editorActionButton, slots - 1)
     val cancel = if (vertical) cancelButton.top + cancelButton.height / 2f else cancelButton.left + cancelButton.width / 2f
     val origin = if (vertical) bird.view.top + bird.view.height / 2f else bird.view.left + bird.view.width / 2f
@@ -89,7 +82,6 @@ internal fun KeyboardHeader.acceptsSwipeOrigin(x: Float, y: Float): Boolean =
         !((commandBar.visibility == VISIBLE || candidateStrip.visibility == VISIBLE) &&
             x >= candidateStrip.left && x < candidateStrip.right) &&
         !(aliasSuggestion.visibility == VISIBLE && x >= aliasSuggestion.left && x < aliasSuggestion.right) &&
-        !(restoreButton.visibility == VISIBLE && x >= restoreButton.left && x < restoreButton.right) &&
         !(x >= microphone.left && x < microphone.right && y >= microphone.top && y < microphone.bottom)
 
 internal fun KeyboardHeader.overInlineAutofill(x: Float, y: Float) = inlineAutofill.visibility == VISIBLE &&
@@ -124,7 +116,6 @@ internal fun KeyboardHeader.renderPanel(p: Palette,words: List<String>,status: S
     active = phase == VoicePhase.CONNECTING || phase == VoicePhase.LISTENING || phase == VoicePhase.PROCESSING
     val iconColor = p.muted
     val compactInk = if (!compact || androidx.core.graphics.ColorUtils.calculateContrast(iconColor, dock.accent) >= 3) iconColor else dock.onAccent
-    updatePanelStyling(compactInk)
     if (phase == VoicePhase.PROCESSING && compactMode) {
         compactProgress.indeterminateTintList = ColorStateList.valueOf(compactInk)
     }
@@ -138,7 +129,6 @@ internal fun KeyboardHeader.renderPanel(p: Palette,words: List<String>,status: S
         editorActionButton.setImageResource(action.icon)
         editorActionButton.contentDescription = action.label
     }
-    KeyboardIcons.tintHeaderButton(restoreButton, if (compact || floating) compactInk else iconColor)
     dictationButton.typeface = KeyboardTypography.interfaceTypeface(context)
     captionInk = if (compact || floating) dock.onAccent else if (canConfirm() || !active) p.text else p.muted
     if (buttonStyle != (p to compact)) {
@@ -158,12 +148,11 @@ internal fun KeyboardHeader.renderPanel(p: Palette,words: List<String>,status: S
     val birdSurface = recordingBar.setLight(showWave,
         KeyboardRecordingLight.Style(p.accent, surface, captionInk, compactInk, haze),
         listening = phase == VoicePhase.LISTENING)
-    bird.render(phase, compactInk, birdSurface, p.accent.takeIf { haze != RecordingHaze.OFF },
-        automatic = !blocked && tools.displayedDictationStyling() == true)
+    bird.render(phase, compactInk, birdSurface, p.accent.takeIf { haze != RecordingHaze.OFF })
     recordingBar.render(phase)
     bird.view.alpha = if (blocked) 0.38f else 1f
     suggestions.render(words, alternateSpelling, gestureAlternatives, recommendation, recovery,
-        active || compact || editMode == KeyboardContextualEdit.SELECTED, p, u, dictionaryWord, showAddWord)
+        active || compact, p, u, dictionaryWord, showAddWord)
     updateVoiceControls()
     if (floating) {
         dictationButton.background = null
@@ -191,14 +180,4 @@ internal fun KeyboardHeader.updateMicrophoneDescription() {
     microphone.contentDescription = if (!compactMode && !active && canSwipeLayout && Appearance.prefs(context).keyboardPanelGesturesEnabled()) {
         "$description. Свайп вниз по верхней панели сворачивает клавиатуру"
     } else description
-}
-
-private fun KeyboardHeader.updatePanelStyling(ink: Int) {
-    val mode = editMode
-    compactEdit.render(enabled = !active && mode != KeyboardContextualEdit.NONE && mode != KeyboardContextualEdit.WORKING,
-        busy = mode == KeyboardContextualEdit.WORKING, history = mode,
-        readyIcon = keyboardTextEditIcon(tools.selfHostedEdits()),
-        labelOverride = context.getString(if (mode == KeyboardContextualEdit.SELECTED)
-            R.string.keyboard_edit_selected_action else R.string.keyboard_improve))
-    KeyboardIcons.tintHeaderButton(compactEditButton, ink)
 }

@@ -21,11 +21,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.govorun.lite.diagnostics.AppLifecycleDiagnostics
-import com.govorun.lite.account.GovorunAccountRepository
 import com.govorun.lite.model.GigaAmModel
 import com.govorun.lite.stats.AndroidStatsRecorder
 import com.govorun.lite.stats.StatsStore
@@ -39,7 +37,6 @@ import com.govorun.lite.ui.onboarding.OnboardingState
 import com.govorun.lite.ui.onboarding.parseOnboardingStep
 import com.govorun.lite.ui.onboarding.OnboardingStep
 import com.govorun.lite.ui.onboarding.SurfaceSetup
-import com.govorun.lite.ui.onboarding.onboardingTrialAvailable
 import com.govorun.lite.ui.onboarding.nextSurfaceSetup
 import com.govorun.lite.service.LiteAccessibilityService
 import com.govorun.lite.util.AccessibilityHelper
@@ -56,7 +53,6 @@ import kotlinx.coroutines.withContext
 class OnboardingActivity : AppCompatActivity() {
     private val preferences by lazy { GovorunPreferences.of(this, StorageKeys.PREFS_FILE) }
     private val replay by lazy { intent.getBooleanExtra(EXTRA_REPLAY, false) }
-    private val upgradeImprovement = UpgradeImprovementSetup(this) { nextStep() }
     private var replayInitialSurface: DictationSurface? = null
     private var state = androidx.compose.runtime.mutableStateOf(OnboardingState())
     private var recorder: VadRecorder? = null
@@ -84,8 +80,6 @@ class OnboardingActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        upgradeImprovement.resumeAfterLogin = savedInstanceState?.getBoolean(EXTRA_CONTINUE_IMPROVEMENT)
-            ?: intent.getBooleanExtra(EXTRA_CONTINUE_IMPROVEMENT, false)
         val recovery = intent.getBooleanExtra(EXTRA_RECOVERY, false)
         val switchSurface = !replay && intent.getBooleanExtra(EXTRA_SWITCH_SURFACE, false)
         val keyboardInvitation = switchSurface && intent.getBooleanExtra(EXTRA_TRY_KEYBOARD, false)
@@ -121,9 +115,7 @@ class OnboardingActivity : AppCompatActivity() {
         val keyboardOnlySetup = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU &&
             !switchSurface && !recovery && !replay && draft != DictationSurface.BIRD.name
         val surface = DictationSurface.entries.firstOrNull { it.name == draft } ?: initialSurface
-        val needsTrial = !switchSurface && !recovery && !replay &&
-            step == OnboardingStep.DICTATION_SURFACE && includeMic && !preferences.getBoolean(KEY_TRIAL_CONTINUED, false)
-        val initialStep = if (needsTrial) OnboardingStep.TRY_IT else step
+        val initialStep = step
         val initial = readState(initialStep).copy(
             switchSurface = switchSurface,
             keyboardInvitation = keyboardInvitation,
@@ -142,11 +134,8 @@ class OnboardingActivity : AppCompatActivity() {
         returnedSurfaceSetup = SurfaceSetup.entries.firstOrNull { it.name == savedInstanceState?.getString(STATE_RETURNED_SETUP) }
         waitingForKeyboardPicker = savedInstanceState?.getBoolean(STATE_WAITING_FOR_PICKER) == true
         surfaceSetupLostFocus = savedInstanceState?.getBoolean(STATE_SETUP_LOST_FOCUS) == true
-        val improvementPending = HomePreferences.improvementIntroductionPending(this)
         setContent {
             GovorunTheme {
-                val offerTrial = !recovery && (improvementPending || replay) && (!switchSurface || keyboardInvitation)
-                if (keyboardInvitation && upgradeImprovement.showConsent()) return@GovorunTheme
                 OnboardingScreen(
                     state = state.value,
                     onBack = ::previousStep,
@@ -166,11 +155,6 @@ class OnboardingActivity : AppCompatActivity() {
                         launchSurfaceSettings(DictationSurfaceSettings.enableKeyboardIntent(this, forGovorun), allowFallback = true)
                     },
                     onSelectKeyboard = ::showKeyboardPicker,
-                    onTryImprovement = if (offerTrial && onboardingTrialAvailable(keyboardInvitation)) ({
-                        if (keyboardInvitation) upgradeImprovement.start() else nextStep(tryImprovement = true)
-                    }) else null,
-                    improvementAction = if (GovorunAccountRepository.state.collectAsStateWithLifecycle().value.signedIn)
-                        "Включить улучшение" else "Войти и попробовать",
                 )
             }
         }
@@ -185,12 +169,6 @@ class OnboardingActivity : AppCompatActivity() {
                 previousStep()
             }
         })
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        if (intent.getBooleanExtra(EXTRA_CONTINUE_IMPROVEMENT, false) && state.value.keyboardInvitation)
-            upgradeImprovement.resumeAfterLogin = true
     }
 
     override fun onResume() {
@@ -284,7 +262,7 @@ class OnboardingActivity : AppCompatActivity() {
         ).readInputSetup(this@OnboardingActivity)
     }
 
-    private fun nextStep(tryImprovement: Boolean = false) {
+    private fun nextStep() {
         if (isFinishing) return
         val step = state.value.step
         if (step == OnboardingStep.DICTATION_SURFACE || step == OnboardingStep.TRY_IT) refreshSetup()
@@ -296,7 +274,7 @@ class OnboardingActivity : AppCompatActivity() {
                 return
             }
             if (state.value.keyboardInvitation) {
-                finishOnboarding(tryImprovement)
+                finishOnboarding()
                 return
             }
         }
@@ -308,7 +286,7 @@ class OnboardingActivity : AppCompatActivity() {
         val entries = state.value.steps
         val index = entries.indexOf(state.value.step)
         if (index == entries.lastIndex) {
-            finishOnboarding(tryImprovement)
+            finishOnboarding()
             return
         }
         showStep(entries[index + 1])
@@ -326,16 +304,12 @@ class OnboardingActivity : AppCompatActivity() {
 
     private fun showStep(step: OnboardingStep) {
         if (state.value.recording) stopRecording()
-        if (!replay && !state.value.switchSurface && !state.value.repairing) preferences.edit().apply {
-            putString(KEY_STEP, step.name)
-            if (state.value.step == OnboardingStep.TRY_IT && step == OnboardingStep.DICTATION_SURFACE) {
-                putBoolean(KEY_TRIAL_CONTINUED, true)
-            }
-        }.apply()
+        if (!replay && !state.value.switchSurface && !state.value.repairing) preferences.edit()
+            .putString(KEY_STEP, step.name).apply()
         update { copy(step = step) }
     }
 
-    private fun finishOnboarding(tryImprovement: Boolean) {
+    private fun finishOnboarding() {
         state.value.surface?.takeUnless { state.value.repairing && !state.value.repairInput || replay && it == replayInitialSurface }?.let {
             DictationSurfaceSettings.select(this, it)
             LiteAccessibilityService.instance?.refreshDictationSurface()
@@ -343,12 +317,10 @@ class OnboardingActivity : AppCompatActivity() {
         if (state.value.repairing) { finish(); return }
         if (state.value.keyboardInvitation || !state.value.switchSurface)
             HomePreferences.dismissKeyboardIntro(this)
-        if (state.value.keyboardInvitation && !tryImprovement)
+        if (state.value.keyboardInvitation)
             setResult(RESULT_OK, UpgradeSetupNavigation.completion(intent))
         val home = MainActivity.homeIntent(this)
-        if (tryImprovement) home.putExtra(MainActivity.EXTRA_TRY_IMPROVEMENT, true)
         if (state.value.switchSurface || replay) {
-            if (tryImprovement) startActivity(home.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
             finish()
             return
         }
@@ -356,7 +328,6 @@ class OnboardingActivity : AppCompatActivity() {
             .putBoolean(KEY_ONBOARDING_DONE, true)
             .remove(KEY_STEP)
             .remove(KEY_SURFACE_DRAFT)
-            .remove(KEY_TRIAL_CONTINUED)
             .apply()
         startActivity(home.putExtra(MainActivity.EXTRA_JUST_FINISHED, true))
         finish()
@@ -445,7 +416,6 @@ class OnboardingActivity : AppCompatActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        outState.putBoolean(EXTRA_CONTINUE_IMPROVEMENT, upgradeImprovement.resumeAfterLogin)
         outState.putBoolean(STATE_MIC, state.value.includeMicrophone)
         outState.putBoolean(STATE_REPAIR_INPUT, state.value.repairInput)
         outState.putString(KEY_STEP, state.value.step.name)
@@ -460,7 +430,6 @@ class OnboardingActivity : AppCompatActivity() {
     }
 
     companion object {
-        internal const val EXTRA_CONTINUE_IMPROVEMENT = "continue_upgrade_improvement"
         const val EXTRA_RECOVERY = "recover_core_setup"
         private const val EXTRA_SWITCH_SURFACE = "switch_dictation_surface"
         private const val EXTRA_REPLAY = "replay_onboarding"
@@ -479,7 +448,6 @@ class OnboardingActivity : AppCompatActivity() {
         private const val STATE_WAITING_FOR_PICKER = "surface_waiting_for_picker"
         private const val STATE_SETUP_LOST_FOCUS = "surface_setup_lost_focus"
         private const val STATE_REPLAY_INITIAL_SURFACE = "replay_initial_surface"
-        private const val KEY_TRIAL_CONTINUED = "onboarding_trial_continued"
         private const val KEY_SURFACE_DRAFT = "onboarding_surface_draft"
         private const val STATE_RECORDING_MODE = "onboarding_recording_mode"
         private const val KEY_STEP = StorageKeys.Key.ONBOARDING_STEP

@@ -12,7 +12,7 @@ internal class BirdInsertionTarget private constructor(
     private val window: Int,
 ) {
     val password get() = InputFieldFilter.isPasswordField(info) || node?.isPassword == true
-    val allowsProcessing get() = !password && !BirdRecordingStyle.sensitive(node) && isKeyboardToolTextField(info)
+    val allowsProcessing get() = !password && isKeyboardToolTextField(info)
 
     fun matches(other: BirdInsertionTarget?): Boolean {
         if (other == null || other.window != window || other.info.packageName != info.packageName) return false

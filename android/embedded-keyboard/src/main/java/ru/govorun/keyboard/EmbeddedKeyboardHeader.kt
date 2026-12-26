@@ -30,15 +30,13 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import ru.govorun.keyboard.editor.CompactEditorAction
 import ru.govorun.keyboard.editor.CompactEditorKeyGesture
-import ru.govorun.keyboard.editor.KeyboardContextualEdit
-import ru.govorun.keyboard.editor.KeyboardEditIcon
 import ru.govorun.keyboard.editor.KeyboardLocalAction
 import ru.govorun.keyboard.ui.*
 
 /** One shared keyboard surface. Compact mode is a single voice dock, with no second key row. */
 class KeyboardHeader(context: Context, internal val settings: () -> Unit, internal val compact: () -> Unit,
     internal val microphoneAction: () -> Unit, internal val cancelVoice: () -> Unit,
-    internal val holdStart: (DictationTrigger) -> Unit, internal val holdStop: (Boolean) -> Unit,
+    internal val holdStart: (DictationTrigger) -> Unit, internal val holdStop: () -> Unit,
     internal val prepareVoice: () -> Unit, internal val discardPreparedVoice: () -> Unit,
     private val choose: (String) -> Unit, internal val restore: () -> Unit,
     delete: () -> Unit, submit: () -> Unit, startDeleteRepeat: () -> HeldDeleteAction?,
@@ -47,7 +45,6 @@ class KeyboardHeader(context: Context, internal val settings: () -> Unit, intern
     dismissAutofill: () -> Unit = {},
     internal val tools: KeyboardToolActions = KeyboardToolActions(),
     internal val changeCompactDock: (Boolean) -> Unit = {},
-    private val recordingEditAvailable: () -> Boolean = { false },
     canSwipeDelete: () -> Boolean = { false },
     previewWords: (Int) -> Unit = {},
     finishWords: (Boolean) -> Unit = {},
@@ -61,8 +58,7 @@ class KeyboardHeader(context: Context, internal val settings: () -> Unit, intern
     internal val panelMenu = KeyboardPanelMenu(context, ::selectPanelMode, ::scheduleFloatingCollapse)
     internal val noticeWindow = ProductNotice(this)
     internal val commandBar = KeyboardCommandBar(context, tools, settings, ::togglePanelMode, ::showPanelModeMenu,
-        { showEditStyles(it, inTools = true) }, ::updateVoiceControls)
-    internal var editMode = KeyboardContextualEdit.NONE
+        ::updateVoiceControls)
     internal var localAction: KeyboardLocalAction? = null
     internal val aliasSuggestion = TextView(context).apply {
         textSize = 14f
@@ -139,29 +135,9 @@ class KeyboardHeader(context: Context, internal val settings: () -> Unit, intern
         internal set
     internal var floatingVertical = false
     internal val dockedCompact get() = compactMode && !floatingDock.movable
-    internal val showsCompactTextEdit get() = compactMode && commandBar.showsImprove()
     internal val insertingCompactLineBreak get() = compactMode && (active ||
         (ime?.currentInputEditorInfo?.inputType?.and(android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE) ?: 0) != 0)
-    internal val headerActionWidth get() = if (!compactMode && (compactEditButton.visibility == VISIBLE || cancelButton.visibility == VISIBLE || restoreButton.visibility == VISIBLE)) birdSlot else 0f
-
-    internal val compactEdit = KeyboardEditIcon(context) {}
-    internal val compactEditButton = compactEdit.view.apply {
-        setOnClickListener {
-            if (recordingBar.dropAnimating) return@setOnClickListener
-            if (compactHistory() != KeyboardContextualEdit.NONE) tools.toggleEdit()
-            else showEditStyles(this)
-            scheduleFloatingCollapse()
-        }
-    }
-
-    internal fun hasTextSelection() = !active && tools.editState() != KeyboardEditState.UNAVAILABLE &&
-        tools.selection()?.let { it.first != it.second } == true
-    internal fun panelHasSelection() = (!compactMode || showsCompactTextEdit) && hasTextSelection()
-    internal fun compactHistory() = if (active || hasTextSelection()) KeyboardContextualEdit.NONE else when (tools.editState()) {
-        KeyboardEditState.UNDO -> KeyboardContextualEdit.UNDO
-        KeyboardEditState.REDO -> KeyboardContextualEdit.REDO
-        else -> KeyboardContextualEdit.NONE
-    }
+    internal val headerActionWidth get() = if (!compactMode && cancelButton.visibility == VISIBLE) birdSlot else 0f
 
     internal var dictationIconOn = false
     internal val restoreButton = KeyboardIcons.headerButton(context, R.drawable.ic_restore_dictation, "Вернуть текст") {
@@ -177,7 +153,6 @@ class KeyboardHeader(context: Context, internal val settings: () -> Unit, intern
         if (floatingCanCollapse()) setFloatingCollapsed(true)
     }
     internal var keepFloatingOpen = false
-    internal var floatingSelection = false
     internal var floatingRestore = false
     internal var phase=VoicePhase.READY
     internal var voiceStatus: String? = null
@@ -216,7 +191,6 @@ class KeyboardHeader(context: Context, internal val settings: () -> Unit, intern
         noticeMessage = null
         updateVoiceControls()
     }
-    internal var pendingStylingFailure = false
     internal var birdFailure: ObjectAnimator? = null
     val recordingBar = KeyboardRecordingBar(context, animationEnded = ::updateVoiceControls)
     internal val hold = Runnable {
@@ -241,9 +215,9 @@ class KeyboardHeader(context: Context, internal val settings: () -> Unit, intern
         isMotionEventSplittingEnabled = true
         listOf(recordingBar, collapseButton, deleteButton, editorActionButton, dictationButton, candidateStrip, commandBar,
             inlineAutofill, aliasSuggestion, bird.view, microphone,
-            compactEdit.view, compactProgress, cancelButton).forEach { addView(it) }
+            compactProgress, cancelButton).forEach { addView(it) }
         candidateScroll.id = R.id.keyboard_suggestions
-        listOf(collapseButton, compactEditButton, deleteButton, cancelButton, editorActionButton).forEach {
+        listOf(collapseButton, deleteButton, cancelButton, editorActionButton).forEach {
             it.background = null
         }
         compactPanel.attach()
@@ -314,12 +288,6 @@ class KeyboardHeader(context: Context, internal val settings: () -> Unit, intern
             true
         }
         microphone.setOnTouchListener(voiceTouch)
-    }
-
-    internal fun showEditMinimum(minimum: Int, anchor: View = compactEditButton.takeIf { it.isShown } ?: this) {
-        val message = resources.getQuantityString(com.product.ui.R.plurals.text_edit_minimum, minimum, minimum)
-        val recovery = if (compactMode) compactRecovery(tools.editState()) else emptyList()
-        panelMenu.showEdit(anchor, message, recovery, compactMode && floatingVertical, title = null)
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
@@ -405,8 +373,6 @@ class KeyboardHeader(context: Context, internal val settings: () -> Unit, intern
         super.onDetachedFromWindow()
     }
 
-    fun signalDictationStylingFailure(): Unit = showDictationStyleFailure()
-
     override fun onMeasure(w: Int, h: Int) {
         val width = MeasureSpec.getSize(w)
         u = resources.displayMetrics.density
@@ -418,7 +384,7 @@ class KeyboardHeader(context: Context, internal val settings: () -> Unit, intern
             val dockHeight = if (floatingVertical) length else thickness
             val slot = (if (floatingVertical) dockHeight else dockWidth) / floatingSlotCount
             setMeasuredDimension(dockWidth, dockHeight)
-            for (view in listOf(deleteButton, cancelButton, restoreButton, collapseButton, compactEdit.view, bird.view,
+            for (view in listOf(deleteButton, cancelButton, collapseButton, bird.view,
                 microphone, editorActionButton, recordingBar)) {
                 val w = if (view === recordingBar) dockWidth else if (floatingVertical) thickness else slot
                 val h = if (view === recordingBar) dockHeight else if (floatingVertical) slot else thickness
@@ -441,7 +407,6 @@ class KeyboardHeader(context: Context, internal val settings: () -> Unit, intern
         }
         val controlWidth = if (compactMode) minOf(birdSlot, widthUnits / floatingSlotCount) else birdSlot
         size(collapseButton, controlWidth)
-        size(compactEdit.view, controlWidth)
         size(deleteButton, controlWidth)
         size(cancelButton, controlWidth)
         size(editorActionButton, controlWidth)
@@ -456,7 +421,6 @@ class KeyboardHeader(context: Context, internal val settings: () -> Unit, intern
         aliasSuggestion.setPadding(suggestionInset, 0, suggestionInset, 0)
         aliasSuggestion.measure(MeasureSpec.makeMeasureSpec((middle * u).roundToInt().coerceAtLeast(0), MeasureSpec.AT_MOST),
             MeasureSpec.makeMeasureSpec(rowHeight, MeasureSpec.EXACTLY))
-        size(restoreButton, if (compactMode) controlWidth else birdSlot)
         size(inlineAutofill, middle)
         compactPanel.measure(width, rowHeight)
     }

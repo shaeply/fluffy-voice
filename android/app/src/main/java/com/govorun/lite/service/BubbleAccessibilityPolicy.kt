@@ -94,12 +94,6 @@ internal fun bubbleAccessibilitySpecs(
             label = R.string.bubble_a11y_processing,
         ),
     )
-    BubbleView.Presentation.FALLBACK -> listOf(
-        BubbleAccessibilitySpec(
-            node = BubbleAccessibilityNode.STATUS,
-            label = R.string.bubble_a11y_fallback,
-        ),
-    )
 }
 
 internal fun bubbleAccessibilityBounds(

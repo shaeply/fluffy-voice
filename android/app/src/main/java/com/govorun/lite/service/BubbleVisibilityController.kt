@@ -81,10 +81,6 @@ internal class BubbleVisibilityController(
         val portableRecording = isRecording() &&
             recordingMode() != BubbleOverlayController.RecordingUiMode.LEGACY
         val shouldShow = normalShouldShow || (portableRecording && !locked && !passwordField)
-        overlay()?.idleStyle = if ((normalShouldShow || alwaysShow) && !locked && !passwordField &&
-            !BirdRecordingStyle.sensitive(service.findFocus(android.view.accessibility.AccessibilityNodeInfo.FOCUS_INPUT))) {
-            BirdRecordingStyle.start(service, currentEditor)
-        } else null
         val visibilityChanged = shouldShow != isImeVisible
         if (!visibilityChanged && !alwaysShow) return
         if (visibilityChanged && !shouldShow) stopRecording()

@@ -2,9 +2,7 @@ package com.govorun.lite.ui.settings
 
 import android.content.Context
 import com.govorun.lite.R
-import com.govorun.lite.account.GovorunAccountRepository
 import com.govorun.lite.diagnostics.AppLifecycleDiagnostics
-import com.govorun.lite.network.NetworkPolicy
 import com.govorun.lite.util.AccessibilityHelper
 import com.govorun.lite.util.DictationSurfaceSettings
 import com.govorun.lite.util.DictationSurfaceSettings.KeyboardSelection
@@ -26,13 +24,11 @@ class SettingsSnapshotReader(context: Context) {
 
     fun read(): SettingsUiState {
         val appearance = UiAppearancePrefs.read(appContext)
-        val account = GovorunAccountRepository.state.value
         val birdServiceEnabled = AccessibilityHelper.isLiteServiceEnabled(appContext)
         val serviceConnected = AppLifecycleDiagnostics.serviceConnected.value
         val keyboard = DictationSurfaceSettings.keyboardSelection(appContext)
         val dictationSurface = DictationSurfaceSettings.current(appContext, keyboard)
         val needsChoice = DictationSurfaceSettings.needsChoice(appContext, dictationSurface, birdServiceEnabled)
-        val network = NetworkPolicy.choice(appContext).value
         return SettingsUiState(
             storageUnavailable = com.govorun.lite.storage.GovorunPreferences.unavailable(appContext),
             themeMode = appearance.themeMode,
@@ -52,19 +48,14 @@ class SettingsSnapshotReader(context: Context) {
             positionLocked = Prefs.isBubblePositionLocked(appContext),
             pause = Prefs.getPauseLength(appContext),
             headsetMicrophone = com.govorun.lite.util.MicrophonePrefs.headset(appContext),
-            accessSummary = settingsAccessSummary(account),
-            signedIn = account.signedIn,
-            selfHosted = com.govorun.lite.stylization.ManualTextStyles.usesOwnServer(appContext),
+            accessSummary = "",
             voiceMarkerMode = VoiceMarkerPrefs.read(appContext),
             legacyVoiceMarker = VoiceMarkerPrefs.deliveryMarker(appContext) == "legacy_text",
             hideInSearch = Prefs.isHideInSearchEnabled(appContext),
-            birdSelectionEdit = Prefs.showsBirdSelectionEdit(appContext),
             appFilterSummary = appFilterSummary(),
             keepScreenOn = Prefs.isKeepScreenOnEnabled(appContext),
             copyBirdDictationOnFailure = BirdClipboardPreferences.isEnabled(appContext),
             rememberLastDictation = com.govorun.lite.service.LastDictation.isEnabled(appContext),
-            noNetworkInRoaming = network?.noNetworkInRoaming ?: true,
-            offline = network?.offline == true,
             modelUnloadMinutes = ModelUnloadPrefs.read(appContext),
             autoStopMinutes = Prefs.getAutoStopMinutes(appContext),
             serviceEnabled = birdServiceEnabled,

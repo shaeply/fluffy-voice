@@ -60,7 +60,6 @@ internal fun KeyboardService.scheduleAlias(ic: InputConnection) {
                 val end = range.start + template.text.length
                 if (ru.govorun.input.EditorCommands.replaceRange(ic, range.start, range.end, template.text,
                         range.end, range.end, end, end)) {
-                    resetTextImprovement()
                     afterToolEdit()
                 } else {
                     clearEditorAction()

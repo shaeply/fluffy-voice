@@ -6,7 +6,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.govorun.lite.R
-import com.govorun.lite.account.GovorunAccountRepository
 import com.govorun.lite.service.requestDictionaryTile
 import com.govorun.lite.transcriber.DictionaryRuleEditor
 import com.govorun.lite.ui.design.GovorunTheme
@@ -36,7 +35,6 @@ class DictionaryActivity : ComponentActivity() {
                     onBack = ::finish,
                     onAddTile = { requestDictionaryTile() },
                     onEnabled = {
-                        GovorunAccountRepository.recordSyncedContentChange(this)
                         Prefs.setDictionaryEnabled(this, it)
                         AppLog.log(this, "Dictionary enabled=$it")
                     },

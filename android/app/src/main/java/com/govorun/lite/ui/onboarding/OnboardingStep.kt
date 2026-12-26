@@ -11,7 +11,7 @@ enum class OnboardingStep {
 }
 
 internal fun parseOnboardingStep(value: String?): OnboardingStep = when (value) {
-    "ONLINE_BETA", "ONLINE_STYLIZATION" -> OnboardingStep.DICTATION_SURFACE
+    "ONLINE_BETA" -> OnboardingStep.DICTATION_SURFACE
     else -> when (val step = OnboardingStep.valueOf(value.orEmpty())) {
         OnboardingStep.WELCOME, OnboardingStep.TRY_IT -> step
         else -> OnboardingStep.DICTATION_SURFACE

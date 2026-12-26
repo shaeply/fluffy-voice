@@ -4,7 +4,22 @@ package ru.govorun.keyboard
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import ru.govorun.keyboard.suggestions.PersonalSpellings
+import ru.govorun.keyboard.ui.isKeyboardPasswordInput
 import ru.govorun.keyboard.suggestions.isUnlistedRussianNameContext
+
+fun isKeyboardToolTextField(info: EditorInfo?): Boolean {
+    val type = info?.inputType ?: return false
+    val action = info.imeOptions and EditorInfo.IME_MASK_ACTION
+    if (info.packageName.isNullOrBlank() || isKeyboardPasswordInput(type) ||
+        info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0 ||
+        action == EditorInfo.IME_ACTION_SEARCH || action == EditorInfo.IME_ACTION_GO ||
+        type and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return false
+    return when (type and InputType.TYPE_MASK_VARIATION) {
+        InputType.TYPE_TEXT_VARIATION_URI, InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+        InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_FILTER -> false
+        else -> true
+    }
+}
 
 internal object KeyboardTextContext {
     private val words = Regex("[\\p{L}]+")

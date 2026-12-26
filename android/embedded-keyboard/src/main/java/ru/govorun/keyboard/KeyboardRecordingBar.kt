@@ -24,13 +24,12 @@ class KeyboardRecordingBar(
     private var origin = 0f
     private var originY = 0f
     private var target = 0f
-    private data class Flight(val ink: Int, val startedAt: Long, val offset: Float, val destination: Float?)
+    private data class Flight(val ink: Int, val startedAt: Long, val offset: Float)
     private var flight: Flight? = null
     private var birdOffset = 0f
     private var vertical = false
     val dropAnimating: Boolean get() = flight != null
-    val improveAnimating: Boolean get() = flight?.destination != null
-    val cancelAnimating: Boolean get() = dropAnimating && !improveAnimating
+    val cancelAnimating: Boolean get() = dropAnimating
 
     init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
 
@@ -54,12 +53,8 @@ class KeyboardRecordingBar(
         birdOffset = offset
         invalidate()
     }
-    fun cancel(ink: Int) = startFlight(ink, null)
-
-    internal fun improve(ink: Int, destination: Float) = startFlight(ink, destination)
-
-    private fun startFlight(ink: Int, destination: Float?) {
-        flight = Flight(ink, clock(), birdOffset, destination)
+    fun cancel(ink: Int) {
+        flight = Flight(ink, clock(), birdOffset)
         invalidate()
     }
 
@@ -86,14 +81,12 @@ class KeyboardRecordingBar(
             ((clock() - current.startedAt).toFloat() / RecordingMotion.CANCEL_ANIMATION_MS).coerceIn(0f, 1f)
         val startX = origin + current.offset
         val travel = (progress / .65f).coerceIn(0f, 1f)
-        val destination = current.destination ?: target
-        val x = startX + (destination - startX) * travel
+        val x = startX + (target - startX) * travel
         val y = originY - sin(PI * travel).toFloat() * 14f * density
         val scale = 1f - travel
         canvas.save()
         canvas.translate(x, y)
-        val rotation = if (current.destination == null) -50f else 50f
-        canvas.rotate(rotation * travel - (if (vertical) 90f else 0f))
+        canvas.rotate(-50f * travel - (if (vertical) 90f else 0f))
         canvas.scale(scale, scale)
         logo.setTint(current.ink)
         logo.setBounds((-13.5f*density).toInt(), (-13.5f*density).toInt(), (13.5f*density).toInt(), (13.5f*density).toInt())
