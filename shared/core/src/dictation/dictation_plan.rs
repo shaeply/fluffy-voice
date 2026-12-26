@@ -2,8 +2,8 @@ use serde::Deserialize;
 use serde_json::Value;
 use crate::{Error, Result};
 
-// Stylization-limits contract thresholds. Delivery keeps them as the marker and
-// streaming release boundaries; nothing here reaches the network anymore.
+// Marker and streaming release boundaries, once the stylization limits.
+// Nothing here reaches the network anymore.
 pub(crate) const MINIMUM: usize = 60;
 pub(crate) const MAXIMUM: usize = 10000;
 
