@@ -2,6 +2,7 @@ package com.govorun.lite.transcriber
 
 import android.content.Context
 import android.util.Log
+import com.govorun.lite.api.RecognitionApi
 import com.govorun.lite.model.GigaAmModel
 import com.govorun.lite.util.ModelUnloadPrefs
 import kotlinx.coroutines.CoroutineScope
@@ -66,6 +67,13 @@ class OfflineTranscriber private constructor(
                     scheduleIdleRelease()
                 }
             }
+        }
+
+        /** Engine state for the public recognition API, without touching the model lock for long. */
+        internal fun engineStatus(context: Context): Int = when {
+            !GigaAmModel.isInstalled(context) -> RecognitionApi.ENGINE_STATUS_UNAVAILABLE
+            synchronized(modelLock) { recognizer != null } -> RecognitionApi.ENGINE_STATUS_READY
+            else -> RecognitionApi.ENGINE_STATUS_LOADING
         }
 
         internal fun setModelUnloadMinutes(context: Context, minutes: Int) = synchronized(retentionLock) {

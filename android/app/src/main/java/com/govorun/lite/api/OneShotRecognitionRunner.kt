@@ -14,6 +14,8 @@ import kotlinx.coroutines.withTimeout
 internal class OneShotRecognitionRunner(
     private val context: Context,
     private val descriptor: ParcelFileDescriptor,
+    /** Cumulative audio fed to the engine, in milliseconds; null when nobody asked. */
+    private val onProgress: ((Long) -> Unit)? = null,
 ) {
     suspend fun run(): String = runTimed(withWords = false).text
 
@@ -29,6 +31,8 @@ internal class OneShotRecognitionRunner(
 
     private suspend fun recognizeInMemory(withWords: Boolean): TimedTranscript {
         val pcm = PcmAudioReader.read(descriptor)
+        // The clip is already fully fed; the one engine pass is not interruptible.
+        onProgress?.invoke(pcm.size * 1_000L / RecognitionApi.SAMPLE_RATE_HZ / 2)
         // A clip of one phrase is usually push-to-talk: the person waits for it right now.
         return RecognitionSessionCoordinator.phrases.decode(PhraseQueue.Kind.LIVE) {
             OfflineTranscriber.withModelSession {
@@ -58,6 +62,7 @@ internal class OneShotRecognitionRunner(
             onResult = { _, text -> if (!withWords) transcript.append(text) },
             onTimedResult = timedSink.takeIf { withWords },
             prepared = true,
+            onReadProgress = onProgress,
         ).run()
         return TimedTranscript(transcript.result(), transcript.words())
     }

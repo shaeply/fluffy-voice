@@ -2,7 +2,9 @@ package com.govorun.lite.api
 
 object RecognitionApi {
     const val SERVICE_ACTION = "com.govorun.api.RECOGNITION_SERVICE"
-    const val PROTOCOL_VERSION = 1
+    // 1: the original surface. 2: adds getEngineStatus and the *WithProgress
+    // one-shot methods; everything from version 1 is unchanged.
+    const val PROTOCOL_VERSION = 2
 
     const val AUTHORIZATION_REQUIRED = 0
     const val AUTHORIZATION_GRANTED = 1
@@ -14,6 +16,10 @@ object RecognitionApi {
     const val CAPABILITY_FILE_AUDIO_COVERAGE = 1 shl 6
     // Optional whole-block speech filtering for sparse files; full coverage remains the default.
     const val CAPABILITY_FILE_SPEECH_FILTER = 1 shl 7
+    /** getEngineStatus() distinguishes a missing model from a still-cold engine. */
+    const val CAPABILITY_ENGINE_STATUS = 1 shl 8
+    /** recognizeWithProgress / recognizeTimedWithProgress report audio fed to the engine. */
+    const val CAPABILITY_RECOGNITION_PROGRESS = 1 shl 9
     const val CAPABILITY_CONTINUOUS_PROFILES = 1
     const val CAPABILITY_PRIMARY_APP_PREEMPTION = 1 shl 1
     const val CAPABILITY_LONG_FORM_FILES = 1 shl 2
@@ -29,7 +35,13 @@ object RecognitionApi {
             CAPABILITY_LONG_FORM_FILES or
             CAPABILITY_WORD_TIMESTAMPS or
             CAPABILITY_SHARED_ENGINE or
-            CAPABILITY_DICTATION_SIGNAL or CAPABILITY_FILE_AUDIO_COVERAGE or CAPABILITY_FILE_SPEECH_FILTER
+            CAPABILITY_DICTATION_SIGNAL or CAPABILITY_FILE_AUDIO_COVERAGE or CAPABILITY_FILE_SPEECH_FILTER or
+            CAPABILITY_ENGINE_STATUS or CAPABILITY_RECOGNITION_PROGRESS
+    // Values of getEngineStatus(). The model files are bundled, so UNAVAILABLE
+    // means the first-launch extraction has not finished (or failed) yet.
+    const val ENGINE_STATUS_UNAVAILABLE = 0
+    const val ENGINE_STATUS_LOADING = 1
+    const val ENGINE_STATUS_READY = 2
     // OR-ed into the profile of recognizeContinuousWithProfile to receive onFinalResultTimed.
     const val CONTINUOUS_FLAG_WORD_TIMESTAMPS = 1 shl 16
     const val CONTINUOUS_FLAG_DICTATION_SIGNAL = 1 shl 17

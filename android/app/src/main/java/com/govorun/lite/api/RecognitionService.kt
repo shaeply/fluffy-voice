@@ -10,8 +10,10 @@ import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import com.govorun.api.v1.IContinuousRecognitionCallback
 import com.govorun.api.v1.IRecognitionCallback
+import com.govorun.api.v1.IRecognitionProgressCallback
 import com.govorun.api.v1.IRecognitionService
 import com.govorun.lite.model.GigaAmModel
+import com.govorun.lite.transcriber.OfflineTranscriber
 import com.govorun.lite.transcriber.RecognitionSessionArbiter
 import com.govorun.lite.transcriber.RecognitionSessionCoordinator
 import com.govorun.lite.util.Prefs
@@ -59,6 +61,9 @@ class RecognitionService : Service() {
     private val binder =
         object : IRecognitionService.Stub() {
             override fun getProtocolVersion(): Int = RecognitionApi.PROTOCOL_VERSION
+
+            override fun getEngineStatus(): Int =
+                OfflineTranscriber.engineStatus(applicationContext)
 
             override fun getAuthorizationStatus(clientPackage: String?): Int {
                 val identity = authenticatedCaller(clientPackage) ?: return RecognitionApi.AUTHORIZATION_REQUIRED
@@ -114,6 +119,34 @@ class RecognitionService : Service() {
                 clientPackage, sessionId, pcmAudio, sampleRateHz, channelCount, bitsPerSample, callback, timed = true,
             )
 
+            override fun recognizeWithProgress(
+                clientPackage: String?,
+                sessionId: String?,
+                pcmAudio: ParcelFileDescriptor?,
+                sampleRateHz: Int,
+                channelCount: Int,
+                bitsPerSample: Int,
+                callback: IRecognitionCallback?,
+                progress: IRecognitionProgressCallback?,
+            ) = startOneShotRecognition(
+                clientPackage, sessionId, pcmAudio, sampleRateHz, channelCount, bitsPerSample, callback, timed = false,
+                progress = progress,
+            )
+
+            override fun recognizeTimedWithProgress(
+                clientPackage: String?,
+                sessionId: String?,
+                pcmAudio: ParcelFileDescriptor?,
+                sampleRateHz: Int,
+                channelCount: Int,
+                bitsPerSample: Int,
+                callback: IRecognitionCallback?,
+                progress: IRecognitionProgressCallback?,
+            ) = startOneShotRecognition(
+                clientPackage, sessionId, pcmAudio, sampleRateHz, channelCount, bitsPerSample, callback, timed = true,
+                progress = progress,
+            )
+
             override fun cancel(clientPackage: String?, sessionId: String?) {
                 val identity = authenticatedCaller(clientPackage) ?: return
                 synchronized(sessionLock) {
@@ -164,6 +197,7 @@ class RecognitionService : Service() {
         bitsPerSample: Int,
         callback: IRecognitionCallback?,
         timed: Boolean,
+        progress: IRecognitionProgressCallback? = null,
     ) {
         val safeSessionId = sessionId.orEmpty()
         val safeCallback = callback ?: return pcmAudio?.closeQuietly() ?: Unit
@@ -179,7 +213,8 @@ class RecognitionService : Service() {
             return safeCallback.error(safeSessionId, failure.first, failure.second)
         }
         identity!!; pcmAudio!!
-        val session = ActiveSession(identity.uid, identity.packageName, safeSessionId, pcmAudio, safeCallback, timed)
+        val session =
+            ActiveSession(identity.uid, identity.packageName, safeSessionId, pcmAudio, safeCallback, timed, progress)
         if (!registerExternal(session)) {
             pcmAudio.closeQuietly()
             safeCallback.error(safeSessionId, RecognitionApi.ERROR_BUSY, "Распознавание уже занято")
@@ -268,6 +303,7 @@ class RecognitionService : Service() {
         private val descriptor: ParcelFileDescriptor,
         private val callback: IRecognitionCallback,
         private val timed: Boolean = false,
+        private val progress: IRecognitionProgressCallback? = null,
     ) : RecognitionProviderSession {
         override var recognitionLease: RecognitionSessionArbiter.Lease? = null
         private val terminal = AtomicBoolean(false)
@@ -279,8 +315,8 @@ class RecognitionService : Service() {
             val work =
                 scope.launch(start = CoroutineStart.LAZY) {
                     try {
-                        val transcript =
-                            OneShotRecognitionRunner(this@RecognitionService, descriptor).runTimed(timed)
+                        val runner = OneShotRecognitionRunner(this@RecognitionService, descriptor, ::reportProgress)
+                        val transcript = runner.runTimed(timed)
                         if (transcript.text.isBlank()) {
                             finishError(RecognitionApi.ERROR_RECOGNITION_FAILED, "Речь не распознана")
                         } else {
@@ -322,6 +358,13 @@ class RecognitionService : Service() {
             finishError(code, message)
             descriptor.closeQuietly()
             job?.cancel()
+        }
+
+        /** Best-effort feeding progress; a dead callback must not fail the recognition. */
+        private fun reportProgress(processedMs: Long) {
+            val listener = progress ?: return
+            val totalMs = descriptor.statSize * 1_000L / RecognitionApi.SAMPLE_RATE_HZ / 2
+            runCatching { listener.onProgress(sessionId, processedMs.coerceAtMost(totalMs), totalMs) }
         }
 
         private fun finishResult(transcript: TimedTranscript) {

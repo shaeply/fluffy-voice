@@ -11,7 +11,12 @@ internal object FilePcmPasses {
     private const val CUT_STEP_BYTES = RecognitionApi.SAMPLE_RATE_HZ * 2 / 50
     private const val BYTES_PER_SAMPLE = 2
 
-    suspend fun read(input: InputStream, emit: suspend (ByteArray, Long) -> Unit) {
+    /** Reports audio consumed so far, in milliseconds, before each pass is transcribed. */
+    suspend fun read(
+        input: InputStream,
+        onProgress: ((Long) -> Unit)? = null,
+        emit: suspend (ByteArray, Long) -> Unit,
+    ) {
         val buffer = ByteArray(MAX_BYTES + BYTES_PER_SAMPLE)
         var held = 0
         var startSample = 0L
@@ -24,6 +29,7 @@ internal object FilePcmPasses {
             }
             if (held == 0) break
             if (held % BYTES_PER_SAMPLE != 0) throw InvalidPcmException()
+            onProgress?.invoke((startSample + held / BYTES_PER_SAMPLE) * 1_000L / RecognitionApi.SAMPLE_RATE_HZ)
             val end = if (held <= MAX_BYTES) held else quietestCut(buffer, 0)
             emit(buffer.copyOfRange(0, end), startSample)
             buffer.copyInto(buffer, 0, end, held)

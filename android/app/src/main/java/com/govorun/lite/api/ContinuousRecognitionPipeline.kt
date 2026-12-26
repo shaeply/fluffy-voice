@@ -37,6 +37,8 @@ internal class ContinuousRecognitionPipeline(
     /** A recording's phrases wait here while Govorun's dictation holds the engine; none of its audio is skipped. */
     private val yieldToDictation: DictationHold? = null,
     private val fileSpeechFilter: Boolean = false,
+    /** Cumulative audio read from the stream, in milliseconds; a one-shot file reports feeding progress. */
+    private val onReadProgress: ((Long) -> Unit)? = null,
 ) {
     private class Segment(val pcm: ByteArray, val startSample: Long)
 
@@ -66,7 +68,9 @@ internal class ContinuousRecognitionPipeline(
                                             beforeBlock = { yieldToDictation?.awaitReleased() }) { pcm, start ->
                                             segments.send(Segment(pcm, start))
                                         }
-                                    } else FilePcmPasses.read(input) { pcm, start -> segments.send(Segment(pcm, start)) }
+                                    } else FilePcmPasses.read(input, onReadProgress) { pcm, start ->
+                                        segments.send(Segment(pcm, start))
+                                    }
                                 } finally { segments.close() }
                             }
                             var sequence = 0L
