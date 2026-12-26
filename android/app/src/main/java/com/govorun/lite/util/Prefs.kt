@@ -1,7 +1,6 @@
 package com.govorun.lite.util
 
 import android.content.Context
-import com.govorun.lite.settings.SettingsRules
 import com.govorun.lite.storage.GovorunPreferences
 import org.json.JSONObject
 
@@ -41,6 +40,7 @@ object Prefs {
     const val PAUSE_MEDIUM = "medium"
     const val PAUSE_LONG = "long"
     const val PAUSE_DEFAULT = PAUSE_AUTO
+    private val PAUSE_VALUES = setOf(PAUSE_AUTO, PAUSE_SHORT, PAUSE_MEDIUM, PAUSE_LONG)
 
     // The word-list capture keeps its own quick cut.
     const val PAUSE_SHORT_SECONDS = 0.5f
@@ -262,15 +262,19 @@ object Prefs {
             .apply()
     }
 
-    private fun pause(context: Context, atEnd: Boolean): JSONObject {
+    private fun pause(context: Context, atEnd: Boolean): String {
         val prefs = GovorunPreferences.of(context, FILE_NAME)
-        return SettingsRules.evaluate(JSONObject().put("kind", "pause")
-            .put("choice", prefs.getString(KEY_PAUSE_CHOICE, null) ?: JSONObject.NULL)
-            .put("legacy", prefs.getString(KEY_PAUSE_LENGTH, null) ?: JSONObject.NULL)
-            .put("atEnd", atEnd))
+        // Before 2.0.48 the phone stored «medium» for everyone who never chose:
+        // only short and long were surely chosen, so they stay; the rest becomes auto.
+        val chosen = prefs.getString(KEY_PAUSE_CHOICE, null)?.takeIf { it in PAUSE_VALUES }
+        return chosen ?: when (prefs.getString(KEY_PAUSE_LENGTH, null)) {
+            "short" -> PAUSE_SHORT
+            "long" -> PAUSE_LONG
+            else -> PAUSE_AUTO
+        }
     }
 
-    fun getPauseLength(context: Context): String = pause(context, false).getString("pause")
+    fun getPauseLength(context: Context): String = pause(context, false)
 
     fun setPauseLength(context: Context, value: String) {
         require(value == PAUSE_AUTO || value == PAUSE_SHORT || value == PAUSE_MEDIUM || value == PAUSE_LONG) {
@@ -284,7 +288,12 @@ object Prefs {
 
     /** `atEnd`: the text is inserted after the recording, not piece by piece. */
     fun getPauseLengthSeconds(context: Context, atEnd: Boolean = false): Float =
-        pause(context, atEnd).getDouble("seconds").toFloat()
+        when (pause(context, atEnd)) {
+            PAUSE_SHORT -> 0.5f
+            PAUSE_MEDIUM -> 1.0f
+            PAUSE_LONG -> 2.0f
+            else -> if (atEnd) 2.0f else 1.0f
+        }
 
     // "Keep screen on while listening" — opt-in override of the default
     // hands-off behaviour. OFF (default since 1.0.11): the bubble does not

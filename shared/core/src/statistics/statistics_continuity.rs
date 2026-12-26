@@ -7,7 +7,6 @@ use std::collections::BTreeMap;
 /// The numeric counters of the immediately preceding v3 client. Storage adapters
 /// read these once; the journal and this marker are committed atomically.
 #[derive(Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Previous {
     today: String,
@@ -16,7 +15,6 @@ pub(crate) struct Previous {
     account: Option<PreviousAccount>,
 }
 #[derive(Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct PreviousAccount {
     id: String,

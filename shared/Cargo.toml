@@ -1,5 +1,5 @@
 [workspace]
-members = ["core", "core-http", "govorun-terms", "document-store", "styles-http", "jvm-bridge"]
+members = ["core", "govorun-terms", "document-store", "jvm-bridge"]
 resolver = "2"
 
 [workspace.dependencies]

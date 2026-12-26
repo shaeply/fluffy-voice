@@ -39,7 +39,6 @@ require(Regex("^[0-9]{8}\\.[0-9]{4}Z$").matches(buildId)) {
 }
 
 android {
-    sourceSets.getByName("main").java.srcDir(project.buildFile.canonicalFile.parentFile.resolve("../../shared/schema/kotlin"))
     namespace = "com.govorun.lite"
     compileSdk {
         version = release(37) { minorApiLevel = 1 }

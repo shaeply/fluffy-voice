@@ -7,7 +7,6 @@ pub(crate) const MAX_BYTES: usize = 240 * 1024;
 const MAX_RULES: usize = 5_000;
 
 #[derive(Clone, Deserialize, Serialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Entry {
     pub id: String,

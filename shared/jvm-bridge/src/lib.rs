@@ -10,13 +10,6 @@ use std::{
 #[cfg(target_os = "android")]
 mod dictation_terms;
 mod documents;
-mod session_host;
-mod session_ports;
-mod session_style_ports;
-mod session_styles;
-mod session_timing;
-mod session_runtime;
-mod session_jni;
 
 /// JNI only converts values. The same core entrypoint is exercised by the
 /// shared behavioral suite; this adapter contains no product decisions.

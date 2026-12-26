@@ -14,7 +14,6 @@ pub type StoreResult<T> = std::result::Result<T, StoreError>;
 /// A revision is an opaque token supplied by the adapter, never a UI counter.
 /// Equal content may share a revision. Missing is distinct from unreadable.
 #[derive(Clone, Deserialize, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Document {
     pub revision: String,

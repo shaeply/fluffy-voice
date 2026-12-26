@@ -1,4 +1,4 @@
-use crate::{dictation_plan::MINIMUM, style_text, Error, Result};
+use crate::{dictation_plan::MINIMUM, Error, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -6,12 +6,10 @@ const SYMBOL: &str = "🔊";
 const SIGNATURE: &str = "🔊 Набрано голосом в „Говоруне“";
 
 #[derive(Clone, Copy, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum Marker { Off, Microphone, Text, #[serde(rename = "legacy_text")] LegacyText }
 
 #[derive(Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase", deny_unknown_fields)]
 pub(crate) enum Command {
     Constants,
@@ -32,7 +30,6 @@ pub(crate) enum Command {
 
 /// Counts and flags only. The OS adapter owns any buffered transcript.
 #[derive(Default, Deserialize, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct StreamState {
     characters: usize,
@@ -42,7 +39,6 @@ pub(crate) struct StreamState {
 }
 
 #[derive(Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase", deny_unknown_fields)]
 pub(crate) enum StreamEvent {
     Fragment { units: Vec<u16> },
@@ -55,7 +51,7 @@ pub(crate) fn evaluate(command: Command) -> Result<Value> {
         Command::Constants => Ok(json!({"signature": SIGNATURE, "minimumCharacters": MINIMUM})),
         Command::Prepare { text, original, marker, fallback, has_outcome_pass, latency_known } => {
             let text = String::from_utf16(&text).map_err(|_| Error::InvalidRequest)?;
-            let characters = style_text::count(&original)?;
+            let characters = units_count(&original)?;
             let layout = crate::dictionary_replacement::is_layout(&text);
             let insert = !text.trim().is_empty() || layout;
             let marked = text.trim_matches(|c: char| c.is_whitespace() && !matches!(c, '\n' | '\t'));
@@ -76,6 +72,22 @@ pub(crate) fn evaluate(command: Command) -> Result<Value> {
         }
         Command::Stream { state, marker, event } => stream(state.unwrap_or_default(), marker, event),
     }
+}
+
+/// Counts non-trailing characters, mirroring the shared text counter.
+fn units_count(units: &[u16]) -> Result<usize> {
+    let mut characters = 0_usize;
+    let mut trailing = 0_usize;
+    for scalar in char::decode_utf16(units.iter().copied()) {
+        let scalar = scalar.map_err(|_| Error::InvalidRequest)?;
+        if scalar.is_whitespace() {
+            if characters > 0 { trailing += 1; }
+        } else {
+            characters = characters.checked_add(trailing + 1).ok_or(Error::InvalidRequest)?;
+            trailing = 0;
+        }
+    }
+    Ok(characters)
 }
 
 fn stream(mut state: StreamState, marker: Marker, event: StreamEvent) -> Result<Value> {

@@ -16,11 +16,9 @@ impl From<StoreError> for StatisticsDocumentError {
     }
 }
 #[derive(Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 struct Physical { stored: Option<String>, continuity: Value }
 #[derive(Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Envelope { schema_version: u32, state: Value, projection: Value }
 pub struct StatisticsContext { pub today: String, pub account: Option<String> }

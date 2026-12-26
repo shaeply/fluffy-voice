@@ -10,7 +10,6 @@ const RESPONSE_DAYS: u64 = 16;
 pub(crate) const RETENTION_DAYS: u64 = 35;
 
 #[derive(Clone, Default, Debug, PartialEq, Deserialize, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Total {
     pub(crate) words: i64,
@@ -18,7 +17,6 @@ pub(crate) struct Total {
     pub(crate) recognitions: i64,
 }
 #[derive(Clone, Default, Debug, PartialEq, Deserialize, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Day {
     pub(crate) date: String,
@@ -27,7 +25,6 @@ pub(crate) struct Day {
     pub(crate) recognitions: i64,
 }
 #[derive(Clone, Default, Debug, PartialEq, Deserialize, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct DeviceDay {
     pub(crate) date: String,
@@ -45,7 +42,6 @@ pub(crate) struct DeviceDay {
     pub(crate) style_slow: i64,
 }
 #[derive(Clone, Default, Debug, PartialEq, Deserialize, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Snapshot {
     pub(crate) generation: i64,
@@ -54,7 +50,6 @@ pub(crate) struct Snapshot {
     pub(crate) days: Vec<Day>,
 }
 #[derive(Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Response {
     schema_version: u32,
@@ -66,7 +61,6 @@ pub(crate) struct Response {
     days: Vec<Day>,
 }
 #[derive(Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
@@ -111,7 +105,6 @@ fn counters(values: &[i64]) -> Result<()> {
 /// Admission for the exact numeric upload produced by the statistics ledger.
 pub(crate) fn validate_upload(value: Value) -> Result<()> {
     #[derive(Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
     #[serde(rename_all = "camelCase", deny_unknown_fields)]
     struct Upload { schema_version: u32, generation: i64, cursor: i64,
         total: Total, days: Vec<DeviceDay> }

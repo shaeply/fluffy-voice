@@ -4,12 +4,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 #[derive(Deserialize, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 enum Layout { Split, Combined }
 
 #[derive(Deserialize, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub(super) struct Physical {
     layout: Layout,

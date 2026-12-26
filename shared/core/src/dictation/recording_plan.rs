@@ -6,7 +6,6 @@ const ONLINE_MILLIS: i64 = 300_000;
 
 /// Device facts distinguish an OS-managed screen-off stop from an explicit timer.
 #[derive(Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Facts {
     self_hosted: bool,
