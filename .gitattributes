@@ -5,7 +5,4 @@ shared/core/src/credits/limits.rs linguist-generated=true
 
 # License copies and build tooling do not contribute to GitHub language statistics.
 /android/scripts/** -linguist-detectable
-/android/embedded-keyboard/swipe/build_native.py -linguist-detectable
-/android/embedded-keyboard/swipe/runtime/build-minimal-executorch.sh -linguist-detectable
-/android/embedded-keyboard/swipe/runtime/prepare_runtime.py -linguist-detectable
 /shared/scripts/** -linguist-detectable

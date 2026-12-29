@@ -111,6 +111,46 @@ private val MonochromeDark = darkColorScheme(
     onErrorContainer = Color(0xFFFFB8B0),
 )
 
+
+private val MonochromeAmoled = darkColorScheme(
+    primary = Color(0xFFF9F9F9),
+    onPrimary = Color(0xFF5F5F5F),
+    primaryContainer = Color(0xFF2A2A2A),
+    onPrimaryContainer = Color(0xFFE5E5E5),
+    inversePrimary = Color(0xFF5F5F5F),
+    primaryFixed = Color(0xFFEBEBEB),
+    primaryFixedDim = Color(0xFFDDDDDD),
+    onPrimaryFixed = Color(0xFF444444),
+    onPrimaryFixedVariant = Color(0xFF616161),
+    secondary = Color(0xFFC6C6C6),
+    onSecondary = Color(0xFF404040),
+    secondaryContainer = Color(0xFF1A1A1A),
+    onSecondaryContainer = Color(0xFFBFBFBF),
+    tertiary = Color(0xFFF9F9F9),
+    tertiaryContainer = Color(0xFFEBEBEB),
+    background = Color(0xFF000000),
+    onBackground = Color(0xFFE5E5E5),
+    surface = Color(0xFF000000),
+    onSurface = Color(0xFFE5E5E5),
+    surfaceVariant = Color(0xFF141414),
+    onSurfaceVariant = Color(0xFFABABAB),
+    surfaceDim = Color(0xFF000000),
+    surfaceBright = Color(0xFF1A1A1A),
+    surfaceContainerLowest = Color(0xFF000000),
+    surfaceContainerLow = Color(0xFF000000),
+    surfaceContainer = Color(0xFF050505),
+    surfaceContainerHigh = Color(0xFF0A0A0A),
+    surfaceContainerHighest = Color(0xFF141414),
+    outline = Color(0xFF757575),
+    outlineVariant = Color(0xFF484848),
+    inverseSurface = Color(0xFFF9F9F9),
+    inverseOnSurface = Color(0xFF555555),
+    error = Color(0xFFFF7164),
+    onError = Color(0xFF4A0002),
+    errorContainer = Color(0xFFAC0C12),
+    onErrorContainer = Color(0xFFFFB8B0),
+)
+
 private val ProductShapes = Shapes(
     extraSmall = RoundedCornerShape(ProductTokens.Radius.Xs),
     small = RoundedCornerShape(ProductTokens.Radius.Sm),
@@ -132,6 +172,7 @@ private val ProductTypography = productTypography(
 fun ProductTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = true,
+    amoled: Boolean = false,
     typography: Typography = ProductTypography,
     content: @Composable () -> Unit,
 ) {
@@ -142,7 +183,7 @@ fun ProductTheme(
         view.context.findActivity()?.window?.insetsController
             ?.setSystemBarsAppearance(if (darkTheme) 0 else lightBars, lightBars)
     }
-    MaterialTheme(productColorScheme(LocalContext.current, darkTheme, dynamicColor), ProductShapes, typography, content)
+    MaterialTheme(productColorScheme(LocalContext.current, darkTheme, dynamicColor, amoled), ProductShapes, typography, content)
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
@@ -151,9 +192,10 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 
-fun productColorScheme(context: Context, darkTheme: Boolean, dynamicColor: Boolean): ColorScheme {
-    val usesDynamic = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+fun productColorScheme(context: Context, darkTheme: Boolean, dynamicColor: Boolean, amoled: Boolean = false): ColorScheme {
+    val usesDynamic = dynamicColor && !amoled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     return when {
+        amoled -> MonochromeAmoled
         usesDynamic && darkTheme -> dynamicDarkColorScheme(context)
         usesDynamic -> dynamicLightColorScheme(context)
         darkTheme -> MonochromeDark
@@ -161,7 +203,7 @@ fun productColorScheme(context: Context, darkTheme: Boolean, dynamicColor: Boole
     }
 }
 
-/** Approved Govorun scale. Ordinary UI stays regular; emphasis is an explicit local decision. */
+/** Approved Fluffy scale. Ordinary UI stays regular; emphasis is an explicit local decision. */
 fun productTypography(fontFamily: FontFamily): Typography {
     fun style(size: Int, height: Int) = productTextStyle(fontFamily, FontWeight.Normal, size.sp, height.sp)
     return Typography(

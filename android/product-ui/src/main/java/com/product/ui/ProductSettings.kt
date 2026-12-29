@@ -151,10 +151,15 @@ fun <T> ProductSectionPicker(
     }
 }
 
-fun productSettingsPadding(): PaddingValues = PaddingValues(
-    horizontal = ProductTokens.Spacing.Section,
-    vertical = ProductTokens.Spacing.Lg + ProductTokens.Spacing.Lg,
-)
+fun productSettingsPadding(includeHeaderHeight: Boolean = ProgressiveHeaderStyle.ENABLED): PaddingValues {
+    val vertical = ProductTokens.Spacing.Lg + ProductTokens.Spacing.Lg
+    return PaddingValues(
+        start = ProductTokens.Spacing.Section,
+        end = ProductTokens.Spacing.Section,
+        top = vertical + if (includeHeaderHeight) ProgressiveHeaderStyle.headerHeight else 0.dp,
+        bottom = vertical,
+    )
+}
 
 @Composable
 fun SettingsSection(
@@ -279,6 +284,7 @@ fun SettingsLinkRow(
     value: String? = null,
     enabled: Boolean = true,
     indicatorColor: Color? = null,
+    valueAtEnd: Boolean = false,
     onClick: () -> Unit,
 ) {
     SettingsRow(
@@ -286,7 +292,15 @@ fun SettingsLinkRow(
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         icon, indicatorColor,
     ) {
-        SettingLabels(title, summary, value, Modifier.weight(1f))
+        SettingLabels(title, summary, if (valueAtEnd) null else value, Modifier.weight(1f))
+        if (valueAtEnd && !value.isNullOrBlank()) {
+            Text(
+                value,
+                modifier = Modifier.padding(start = 12.dp),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         if (LocalSettingsGroupGapColor.current == null) {
             Icon(PhosphorIcons.Regular.CaretRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }

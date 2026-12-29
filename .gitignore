@@ -9,32 +9,10 @@ android/local.properties
 android/keystore.properties
 android/*.jks
 android/*.keystore
-android/app/libs/*.aar
 android/app/src/main/assets/models/
 
-# Keyboard data fetched at build time (android/scripts/download-keyboard-data.sh).
-android/embedded-keyboard/src/main/assets/keyboard/english-suggestions.rup
-android/embedded-keyboard/src/main/assets/keyboard/russian-case-forms.bin
-android/embedded-keyboard/src/main/assets/keyboard/russian-conversation.ruc
-android/embedded-keyboard/src/main/assets/keyboard/russian-correction.rur
-android/embedded-keyboard/src/main/assets/keyboard/russian-dialogue-predictions.bin
-android/embedded-keyboard/src/main/assets/keyboard/russian-literal-forms.bin
-android/embedded-keyboard/src/main/assets/keyboard/russian-standalone-correction.cws
-android/embedded-keyboard/src/main/assets/keyboard/russian-suggestions.ruc
-android/embedded-keyboard/src/main/assets/keyboard/russian-suggestions.rup
-android/embedded-keyboard/swipe/data/swipe-en/beam.dat
-android/embedded-keyboard/swipe/data/swipe-ru/beam.dat
-android/embedded-keyboard/swipe/data/swipe-ru/context-neural.dat
-android/embedded-keyboard/swipe/data/swipe-ru/context.dat
-android/embedded-keyboard/swipe/data/swipe-ru/model_fp32.pte
-android/embedded-keyboard/swipe/data/swipe-ru/spelling.dat
-android/embedded-keyboard/swipe/data/swipe-ru/words.dat
-android/embedded-keyboard/swipe/runtime/executorch-android-arm64.aar
 
-# Runtime assets fetched from the pinned public 1.x source.
-android/app/src/main/assets/benchmark.wav
-android/app/src/main/assets/benchmark_long.wav
-android/app/src/main/assets/silero_vad.onnx
+
 
 # Local Python interpreter outputs
 __pycache__/
@@ -42,4 +20,3 @@ __pycache__/
 
 # Cargo output from any package stays local.
 **/target/
-/android/embedded-keyboard/swipe/native/target/

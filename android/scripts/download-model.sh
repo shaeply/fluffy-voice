@@ -1,31 +1,24 @@
 #!/usr/bin/env bash
-# Downloads GigaAM v4 ONNX model files into app/src/main/assets/models/gigaam-v4/.
-# Total ~248 MB, gitignored — too large for regular git but served via GitHub Release.
-# Files are verified by SHA-256 so a truncated or tampered download fails loud.
+# Downloads the Fluffy model pack from the GitHub release "model-gigaam-v4" of
+# shaeply/fluffy-voice: GigaAM v4 encoder + patched decoder + tokens. Model
+# files do not live in git (the encoder alone is 243 MB, and GitHub rejects
+# pushed files over 100 MB) - the release is their single source of truth,
+# mirroring upstream Govorun's model-gigaam-v3 release pattern. Every file
+# is verified against the release SHA256SUMS.txt, so a truncated or tampered
+# download fails loud. The sherpa-onnx / ONNX Runtime AARs are committed in
+# app/libs; they are fetched from the release only if the pack contains them.
 set -euo pipefail
 
-RELEASE_TAG="model-gigaam-v4-rnnt-int8-pc-r3"
-BASE_URL="${GOVORUN_MODEL_BASE_URL:-https://github.com/amidexe/govorun-lite/releases/download/${RELEASE_TAG}}"
+RELEASE_TAG="${FLUFFY_MODEL_TAG:-model-gigaam-v4}"
+BASE_URL="${FLUFFY_MODEL_BASE_URL:-https://github.com/shaeply/fluffy-voice/releases/download/${RELEASE_TAG}}"
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DEST_DIR="${SCRIPT_DIR}/../app/src/main/assets/models/gigaam-v4"
-STOCK_DECODER_SHA="db691eda65d762e8aeab25b58ccbc6d23d535ff584823b25b8de59d4441df26c"
-DECODER_SHA="$STOCK_DECODER_SHA"
+ANDROID_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+MODEL_DEST="${ANDROID_DIR}/app/src/main/assets/models/gigaam-v4"
+LIBS_DEST="${ANDROID_DIR}/app/libs"
 
-mkdir -p "${DEST_DIR}"
-
-# Pinned package hashes. Only the decoder is patched after download.
-FILES=(
-  "encoder.int8.onnx|1af20471da2556a18af2438b0729c62a020475f72b2f4fce5e01b6fc8f4357c3"
-  "decoder.onnx|${DECODER_SHA}"
-  "tokens.txt|612c6364586d5f263bff74576767e4282729f1bc7ff89d112ac2300cead6f0d9"
-)
-
-check_hash() {
-  local file="$1" expected="$2"
-  local actual
-  actual="$(sha256_file "${file}")"
-  [[ "${actual}" == "${expected}" ]]
-}
+MODEL_FILES=(encoder.int8.onnx decoder.onnx tokens.txt)
+LIB_FILES=(sherpa-onnx.aar onnxruntime-android.aar)
 
 sha256_file() {
   if command -v sha256sum >/dev/null 2>&1; then
@@ -35,58 +28,54 @@ sha256_file() {
   fi
 }
 
-# The delta adds +4 to blank in the last two encoder frames before any token.
-# Keep the upstream release immutable and verify the input and output separately.
-patch_decoder() (
-  local file="$1" work
-  work="$(mktemp -d "${DEST_DIR}/.decoder.XXXXXX")"
-  trap 'rm -rf -- "$work"' EXIT
-  cp -- "$file" "$work/decoder.onnx"
-  git -C "$work" init --quiet --template=""
-  git -C "$work" -c apply.whitespace=nowarn apply "$SCRIPT_DIR/gigaam-v4-blank-tail.patch"
-  mv -f -- "$work/decoder.onnx" "$file"
-)
-
-for entry in "${FILES[@]}"; do
-  filename="${entry%%|*}"
-  expected="${entry#*|}"
-  dest="${DEST_DIR}/${filename}"
-
-  if [[ -f "${dest}" ]] && check_hash "${dest}" "${expected}"; then
-    echo "OK     ${filename}"
-    continue
+fetch_one() {
+  # $1 = file name, $2 = destination dir, $3 = expected sha256 from SHA256SUMS.txt
+  local name="$1" dest_dir="$2" expected="$3"
+  local dest="${dest_dir}/${name}"
+  if [[ -f "${dest}" ]] && [[ "$(sha256_file "${dest}")" == "${expected}" ]]; then
+    echo "OK     ${name} (already present)"
+    return 0
   fi
-
-  temporary="$(mktemp "${DEST_DIR}/.${filename}.download.XXXXXX")"
-  trap '[[ -z "${temporary:-}" ]] || rm -f -- "${temporary}"' EXIT
-  if [[ "$filename" == decoder.onnx && -f "$dest" ]] && check_hash "$dest" "$STOCK_DECODER_SHA"; then
-    cp -- "$dest" "$temporary"
-  else
-    echo "Fetch  ${filename}"
-    if [[ -n "${GOVORUN_MODEL_BASE_URL:-}" ]]; then
-      curl --fail --location --proto '=https' --tlsv1.2 --silent --show-error --output "$temporary" "$BASE_URL/$filename"
-    elif command -v gh >/dev/null && gh release download "$RELEASE_TAG" --pattern "$filename" --output - > "$temporary" 2>/dev/null; then
-      :
-    else
-      curl --fail --location --proto '=https' --tlsv1.2 --silent --show-error --output "$temporary" "$BASE_URL/$filename"
-    fi
-  fi
-  if [[ "$filename" == decoder.onnx && "$expected" != "$STOCK_DECODER_SHA" ]] && check_hash "$temporary" "$STOCK_DECODER_SHA"; then
-    patch_decoder "$temporary"
-  fi
-
-  if ! check_hash "${temporary}" "${expected}"; then
-    actual="$(sha256_file "${temporary}")"
-    echo "SHA-256 mismatch for ${filename}" >&2
-    echo "  expected ${expected}" >&2
-    echo "  got      ${actual}" >&2
+  echo "Fetch  ${name}"
+  curl --fail --location --proto '=https' --tlsv1.2 --silent --show-error \
+    --retry 3 --output "${dest_dir}/.${name}.tmp" "${BASE_URL}/${name}"
+  if [[ "$(sha256_file "${dest_dir}/.${name}.tmp")" != "${expected}" ]]; then
+    rm -f -- "${dest_dir}/.${name}.tmp"
+    echo "SHA-256 mismatch for ${name}" >&2
     exit 1
   fi
-  mv -f -- "${temporary}" "${dest}"
-  temporary=""
-  trap - EXIT
-  echo "OK     ${filename}"
+  mv -- "${dest_dir}/.${name}.tmp" "${dest}"
+  echo "OK     ${name}"
+}
+
+mkdir -p "${MODEL_DEST}" "${LIBS_DEST}"
+
+WORK="$(mktemp -d)"
+trap 'rm -rf -- "${WORK}"' EXIT
+
+echo "Fetch  SHA256SUMS.txt from ${BASE_URL}"
+curl --fail --location --proto '=https' --tlsv1.2 --silent --show-error \
+  --retry 3 --output "${WORK}/SHA256SUMS.txt" "${BASE_URL}/SHA256SUMS.txt"
+
+expected_for() {
+  awk -v f="$1" '$2 == f {print $1}' "${WORK}/SHA256SUMS.txt"
+}
+
+for name in "${MODEL_FILES[@]}"; do
+  exp="$(expected_for "${name}")"
+  [[ -n "${exp}" ]] || { echo "No SHA-256 entry for ${name} in SHA256SUMS.txt" >&2; exit 1; }
+  fetch_one "${name}" "${MODEL_DEST}" "${exp}"
 done
 
-echo "Model ready in ${DEST_DIR}"
-"$(dirname "${BASH_SOURCE[0]}")/download-runtime-assets.sh"
+for name in "${LIB_FILES[@]}"; do
+  exp="$(expected_for "${name}")"
+  if [[ -z "${exp}" ]]; then
+    echo "SKIP ${name} (not in release pack; AARs are committed in the repo)"
+    continue
+  fi
+  fetch_one "${name}" "${LIBS_DEST}" "${exp}"
+done
+
+echo "Model pack ready:"
+echo "  ${MODEL_DEST}"
+echo "  ${LIBS_DEST}"

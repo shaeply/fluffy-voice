@@ -4,6 +4,9 @@ extern crate self as govorun_core;
 pub const PRODUCT_NAME: &str = include_str!("../resources/product-name.txt").trim_ascii_end();
 /// Typed feature DTOs shared by rules and views.
 pub mod features;
+/// Shared benchmark protocol models and rules.
+#[path="diagnostics/benchmark_protocol.rs"]
+pub mod benchmark_protocol;
 /// Shared dictation preflight models, rules and operations.
 #[path="dictation/dictation_plan.rs"]
 mod dictation_plan;

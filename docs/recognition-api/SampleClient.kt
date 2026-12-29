@@ -1,5 +1,5 @@
-// SPDX-License-Identifier: GPL-3.0-only
-// Sample client for Govorun's offline Recognition API (protocol version 2).
+// SPDX-License-Identifier: MIT
+// Sample client for Fluffy's offline Recognition API (protocol version 2).
 //
 // Copy docs/recognition-api/aidl/*.aidl into your project (package must stay
 // com.govorun.api.v1) and keep RecognitionApi.kt constants in sync — or bind
@@ -28,8 +28,8 @@ import java.util.UUID
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
-/** Copy from Govorun's RecognitionApi.kt; kept inline here so the sample has no upstream dependency. */
-object GovorunRecognition {
+/** Copy from Fluffy's RecognitionApi.kt; kept inline here so the sample has no upstream dependency. */
+object FluffyRecognition {
     const val SERVICE_ACTION = "com.govorun.api.RECOGNITION_SERVICE"
     const val PROTOCOL_VERSION = 2
 
@@ -68,10 +68,10 @@ object GovorunRecognition {
 }
 
 /**
- * One connection per consuming process is enough: Govorun multiplexes sessions.
+ * One connection per consuming process is enough: Fluffy multiplexes sessions.
  * All callbacks arrive on Binder threads — hop to your own dispatcher for UI work.
  */
-class GovorunRecognitionClient(private val context: Context) : ServiceConnection {
+class FluffyRecognitionClient(private val context: Context) : ServiceConnection {
 
     private var service: IRecognitionService? = null
     private var protocolVersion = 0
@@ -80,10 +80,10 @@ class GovorunRecognitionClient(private val context: Context) : ServiceConnection
 
     private data class SessionEvent(val sessionId: String, val text: String?, val errorCode: Int?)
 
-    /** Call once; rebinds automatically after Govorun updates in the background. */
-    fun connect(onReady: (GovorunRecognitionClient.() -> Unit)? = null) {
-        // Debug builds answer under com.govorun.lite.debug; try both if you test against one.
-        val intent = Intent(GovorunRecognition.SERVICE_ACTION).setPackage("com.govorun.lite")
+    /** Call once; rebinds automatically after Fluffy updates in the background. */
+    fun connect(onReady: (FluffyRecognitionClient.() -> Unit)? = null) {
+        // Debug builds answer under app.fluffy.voice.debug; try both if you test against one.
+        val intent = Intent(FluffyRecognition.SERVICE_ACTION).setPackage("app.fluffy.voice")
         if (service != null) { onReady?.invoke(this); return }
         context.bindService(intent, this, Context.BIND_AUTO_CREATE)
     }
@@ -96,7 +96,7 @@ class GovorunRecognitionClient(private val context: Context) : ServiceConnection
     }
 
     override fun onServiceDisconnected(name: ComponentName?) {
-        service = null // Govorun was updated or killed; reconnect on the next call.
+        service = null // Fluffy was updated or killed; reconnect on the next call.
     }
 
     private var onServiceReady: (() -> Unit)? = null
@@ -106,18 +106,18 @@ class GovorunRecognitionClient(private val context: Context) : ServiceConnection
         runCatching { context.unbindService(this) }
     }
 
-    private fun service(): IRecognitionService = requireNotNull(service) { "Govorun service is not bound" }
+    private fun service(): IRecognitionService = requireNotNull(service) { "Fluffy service is not bound" }
 
     private fun has(capability: Int) = capabilities and capability != 0
 
     /** True when the person already granted recognition to this app. */
     fun isAuthorized(): Boolean =
         runCatching {
-            service().getAuthorizationStatus(context.packageName) == GovorunRecognition.AUTHORIZATION_GRANTED
+            service().getAuthorizationStatus(context.packageName) == FluffyRecognition.AUTHORIZATION_GRANTED
         }.getOrDefault(false)
 
     /**
-     * Opens Govorun's consent dialog. The PendingIntent is one-shot and immutable:
+     * Opens Fluffy's consent dialog. The PendingIntent is one-shot and immutable:
      * launch it with an ActivityResult flow and re-check isAuthorized() afterwards.
      */
     fun requestAuthorization() {
@@ -128,31 +128,31 @@ class GovorunRecognitionClient(private val context: Context) : ServiceConnection
 
     /** Cheap probe that never initializes the engine; requires CAPABILITY_ENGINE_STATUS. */
     fun engineStatus(): Int =
-        if (has(GovorunRecognition.CAPABILITY_ENGINE_STATUS)) {
-            runCatching { service().engineStatus }.getOrDefault(GovorunRecognition.ENGINE_STATUS_LOADING)
+        if (has(FluffyRecognition.CAPABILITY_ENGINE_STATUS)) {
+            runCatching { service().engineStatus }.getOrDefault(FluffyRecognition.ENGINE_STATUS_LOADING)
         } else {
-            GovorunRecognition.ENGINE_STATUS_READY // protocol 1 fallback: just try
+            FluffyRecognition.ENGINE_STATUS_READY // protocol 1 fallback: just try
         }
 
     /**
      * Recognizes a ready PCM file (16 kHz mono 16 bit) and blocks until the final
      * result or error. Word timestamps require CAPABILITY_WORD_TIMESTAMPS; progress
-     * requires CAPABILITY_RECOGNITION_PROGRESS and Govorun protocol >= 2.
+     * requires CAPABILITY_RECOGNITION_PROGRESS and Fluffy protocol >= 2.
      */
     fun recognizeFile(pcm: File, withWordTimestamps: Boolean = true): String {
         val sessionId = UUID.randomUUID().toString()
         ParcelFileDescriptor.open(pcm, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
             val service = service()
-            val timed = withWordTimestamps && has(GovorunRecognition.CAPABILITY_WORD_TIMESTAMPS)
-            val useProgress = protocolVersion >= GovorunRecognition.PROTOCOL_VERSION &&
-                has(GovorunRecognition.CAPABILITY_RECOGNITION_PROGRESS)
+            val timed = withWordTimestamps && has(FluffyRecognition.CAPABILITY_WORD_TIMESTAMPS)
+            val useProgress = protocolVersion >= FluffyRecognition.PROTOCOL_VERSION &&
+                has(FluffyRecognition.CAPABILITY_RECOGNITION_PROGRESS)
             val callback = object : IRecognitionCallback.Stub() {
                 override fun onFinalResult(id: String?, text: String?) {
                     pendingSessions += SessionEvent(id ?: sessionId, text, null)
                 }
 
                 override fun onError(id: String?, code: Int, message: String?) {
-                    Log.w("GovorunClient", "$id failed: $code $message")
+                    Log.w("FluffyClient", "$id failed: $code $message")
                     pendingSessions += SessionEvent(id ?: sessionId, null, code)
                 }
 
@@ -160,32 +160,32 @@ class GovorunRecognitionClient(private val context: Context) : ServiceConnection
                     id: String?, text: String?, starts: LongArray?, ends: LongArray?, words: Array<out String>?,
                 ) {
                     // Word times are millisecond offsets from the start of the file.
-                    Log.d("GovorunClient", "$id timed words: ${words?.size}")
+                    Log.d("FluffyClient", "$id timed words: ${words?.size}")
                     pendingSessions += SessionEvent(id ?: sessionId, text, null)
                 }
             }
             if (useProgress) {
                 val progress = object : IRecognitionProgressCallback.Stub() {
                     override fun onProgress(id: String?, processedMs: Long, totalMs: Long) {
-                        Log.d("GovorunClient", "$id fed ${processedMs}/${totalMs} ms")
+                        Log.d("FluffyClient", "$id fed ${processedMs}/${totalMs} ms")
                     }
                 }
                 if (timed) service.recognizeTimedWithProgress(
-                    context.packageName, sessionId, fd, GovorunRecognition.SAMPLE_RATE_HZ,
-                    GovorunRecognition.CHANNEL_COUNT, GovorunRecognition.BITS_PER_SAMPLE, callback, progress,
+                    context.packageName, sessionId, fd, FluffyRecognition.SAMPLE_RATE_HZ,
+                    FluffyRecognition.CHANNEL_COUNT, FluffyRecognition.BITS_PER_SAMPLE, callback, progress,
                 ) else service.recognizeWithProgress(
-                    context.packageName, sessionId, fd, GovorunRecognition.SAMPLE_RATE_HZ,
-                    GovorunRecognition.CHANNEL_COUNT, GovorunRecognition.BITS_PER_SAMPLE, callback, progress,
+                    context.packageName, sessionId, fd, FluffyRecognition.SAMPLE_RATE_HZ,
+                    FluffyRecognition.CHANNEL_COUNT, FluffyRecognition.BITS_PER_SAMPLE, callback, progress,
                 )
             } else if (timed) {
                 service.recognizeTimed(
-                    context.packageName, sessionId, fd, GovorunRecognition.SAMPLE_RATE_HZ,
-                    GovorunRecognition.CHANNEL_COUNT, GovorunRecognition.BITS_PER_SAMPLE, callback,
+                    context.packageName, sessionId, fd, FluffyRecognition.SAMPLE_RATE_HZ,
+                    FluffyRecognition.CHANNEL_COUNT, FluffyRecognition.BITS_PER_SAMPLE, callback,
                 )
             } else {
                 service.recognize(
-                    context.packageName, sessionId, fd, GovorunRecognition.SAMPLE_RATE_HZ,
-                    GovorunRecognition.CHANNEL_COUNT, GovorunRecognition.BITS_PER_SAMPLE, callback,
+                    context.packageName, sessionId, fd, FluffyRecognition.SAMPLE_RATE_HZ,
+                    FluffyRecognition.CHANNEL_COUNT, FluffyRecognition.BITS_PER_SAMPLE, callback,
                 )
             }
             // A demo wait; production code should keep its own completion signal instead.
@@ -193,14 +193,14 @@ class GovorunRecognitionClient(private val context: Context) : ServiceConnection
                 val event = pendingSessions.poll(5, TimeUnit.SECONDS) ?: continue
                 if (event.sessionId != sessionId) continue
                 event.text?.let { return it }
-                throw GovorunException(event.errorCode ?: GovorunRecognition.ERROR_RECOGNITION_FAILED)
+                throw FluffyException(event.errorCode ?: FluffyRecognition.ERROR_RECOGNITION_FAILED)
             }
         }
     }
 
     /**
      * Live streaming: feed PCM chunks through [write], finished phrases come back
-     * through [onPhrase]. Govorun's own dictation preempts the stream unless the
+     * through [onPhrase]. Fluffy's own dictation preempts the stream unless the
      * service advertises CAPABILITY_DICTATION_SIGNAL and the flag is requested;
      * see the contract for CONTINUOUS_FLAG_DICTATION_SIGNAL.
      */
@@ -212,8 +212,8 @@ class GovorunRecognitionClient(private val context: Context) : ServiceConnection
         service.recognizeContinuous(
             context.packageName, sessionId,
             ParcelFileDescriptor.AutoCloseInputStream(pipe.readEnd),
-            GovorunRecognition.SAMPLE_RATE_HZ, GovorunRecognition.CHANNEL_COUNT,
-            GovorunRecognition.BITS_PER_SAMPLE,
+            FluffyRecognition.SAMPLE_RATE_HZ, FluffyRecognition.CHANNEL_COUNT,
+            FluffyRecognition.BITS_PER_SAMPLE,
             object : IContinuousRecognitionCallback.Stub() {
                 override fun onReady(id: String?) = Unit
 
@@ -226,7 +226,7 @@ class GovorunRecognitionClient(private val context: Context) : ServiceConnection
                 override fun onStopped(id: String?) = Unit
 
                 override fun onError(id: String?, code: Int, message: String?) {
-                    Log.w("GovorunClient", "stream $id failed after ${SystemClock.elapsedRealtime() - startedAt} ms: $code $message")
+                    Log.w("FluffyClient", "stream $id failed after ${SystemClock.elapsedRealtime() - startedAt} ms: $code $message")
                 }
 
                 override fun onFinalResultTimed(
@@ -261,16 +261,16 @@ class GovorunRecognitionClient(private val context: Context) : ServiceConnection
     }
 }
 
-class GovorunException(val code: Int) : RuntimeException("Govorun recognition error $code")
+class FluffyException(val code: Int) : RuntimeException("Fluffy recognition error $code")
 
 /* Usage sketch:
 
-val client = GovorunRecognitionClient(context).apply { connect() }
+val client = FluffyRecognitionClient(context).apply { connect() }
 if (!client.isAuthorized()) { client.requestAuthorization(); return }
 when (client.engineStatus()) {
-    GovorunRecognition.ENGINE_STATUS_READY -> {}
-    GovorunRecognition.ENGINE_STATUS_LOADING -> retryInASecond()
-    else -> waitingForFirstGovorunLaunch()
+    FluffyRecognition.ENGINE_STATUS_READY -> {}
+    FluffyRecognition.ENGINE_STATUS_LOADING -> retryInASecond()
+    else -> waitingForFirstFluffyLaunch()
 }
 val text = client.recognizeFile(File(cacheDir, "clip.pcm"))
 */

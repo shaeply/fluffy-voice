@@ -1,0 +1,46 @@
+package app.fluffy.voice.stats
+
+import android.content.Context
+import app.fluffy.voice.shared.SharedBusiness
+import app.fluffy.voice.storage.FluffyPreferences
+import org.json.JSONObject
+import java.time.LocalDate
+
+/** Atomic persistence of the shared state and its ready-to-display projection. */
+internal object StatisticsJournal {
+    private const val FILE = "govorun_statistics_v1"
+    private const val KEY = "journal"
+
+    fun evaluate(state: Any, event: JSONObject, continuity: JSONObject? = null): JSONObject = SharedBusiness.evaluate(
+        JSONObject().put("operation", "statisticsLedger")
+            .put("command", JSONObject().put("state", state).put("event", event)
+                .put("continuity", continuity ?: JSONObject.NULL)))
+
+    fun snapshot(context: Context): JSONObject = synchronized(StatsSyncBarrier.lock) {
+        val raw = FluffyPreferences.of(context.applicationContext, FILE)
+            .getString(KEY, null)
+        val snapshot = if (raw == null) evaluate(JSONObject.NULL, JSONObject().put("kind", "inspect"))
+        else JSONObject(raw).also {
+            require(it.getInt("schemaVersion") == 1)
+            require(it.getJSONObject("state").getInt("schemaVersion") == 1)
+            it.getJSONObject("projection")
+        }
+        if (snapshot.getJSONObject("state").optBoolean("continuityImported")) snapshot
+        else evaluate(snapshot, JSONObject().put("kind", "inspect"),
+            StatisticsContinuity.read(context, LocalDate.now().toString()))
+    }
+
+    fun step(context: Context, event: JSONObject): JSONObject = synchronized(StatsSyncBarrier.lock) {
+        val snapshot = snapshot(context)
+        val state = snapshot.getJSONObject("state")
+        val previous = if (!state.optBoolean("continuityImported"))
+            StatisticsContinuity.read(context, event.optString("today", LocalDate.now().toString())) else null
+        val decision = evaluate(snapshot, event, previous)
+        val saved = JSONObject().put("schemaVersion", 1).put("state", decision.getJSONObject("state"))
+            .put("projection", decision.getJSONObject("projection"))
+        check(FluffyPreferences.of(context.applicationContext, FILE).edit()
+            .putString(KEY, saved.toString()).commit())
+        if (decision.getJSONObject("state").getLong("epoch") != state.getLong("epoch")) InputStatisticsStore.get(context).reset()
+        decision
+    }
+}

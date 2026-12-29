@@ -191,7 +191,7 @@ fn base(handle: jlong) -> Option<&'static Db<AndroidLegacy>> {
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_govorun_lite_shared_SharedDocumentsNative_open(
+pub extern "system" fn Java_app_fluffy_voice_shared_SharedDocumentsNative_open(
     mut env: JNIEnv, _receiver: JObject, path: JString, callback: JObject,
 ) -> jlong {
     catch_unwind(AssertUnwindSafe(|| -> Option<jlong> {
@@ -205,7 +205,7 @@ pub extern "system" fn Java_com_govorun_lite_shared_SharedDocumentsNative_open(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_govorun_lite_shared_SharedDocumentsNative_load(
+pub extern "system" fn Java_app_fluffy_voice_shared_SharedDocumentsNative_load(
     mut env: JNIEnv, _receiver: JObject, handle: jlong, file: JString,
 ) -> jstring {
     let value = catch_unwind(AssertUnwindSafe(|| Some(load(base(handle)?, &text(&mut env, &file)?)))).ok().flatten();
@@ -213,7 +213,7 @@ pub extern "system" fn Java_com_govorun_lite_shared_SharedDocumentsNative_load(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_govorun_lite_shared_SharedDocumentsNative_write(
+pub extern "system" fn Java_app_fluffy_voice_shared_SharedDocumentsNative_write(
     mut env: JNIEnv, _receiver: JObject, handle: jlong, changes: JString,
 ) -> jstring {
     let value = catch_unwind(AssertUnwindSafe(|| {
@@ -224,7 +224,7 @@ pub extern "system" fn Java_com_govorun_lite_shared_SharedDocumentsNative_write(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_govorun_lite_shared_SharedDocumentsNative_unavailable(
+pub extern "system" fn Java_app_fluffy_voice_shared_SharedDocumentsNative_unavailable(
     _env: JNIEnv, _receiver: JObject,
 ) -> jboolean {
     u8::from(base_unavailable())

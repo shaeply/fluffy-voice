@@ -16,4 +16,12 @@ oneway interface IRecognitionProgressCallback {
      *     recording is fed and only the final inference is left.
      */
     void onProgress(String sessionId, long processedMs, long totalMs);
+
+    /**
+     * Byte-level progress for clients that prefer bytes or a progress bar.
+     * Delivered alongside ms progress when the session was started with the
+     * BYTES option. processedBytes == totalBytes means the whole recording is
+     * fed and only the final inference is left.
+     */
+    void onProgressBytes(String sessionId, long processedBytes, long totalBytes);
 }

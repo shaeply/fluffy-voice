@@ -1,5 +1,7 @@
 package com.govorun.api.v1;
 
+import android.os.Bundle;
+
 oneway interface IContinuousRecognitionCallback {
     void onReady(String sessionId);
     void onSpeechStateChanged(String sessionId, boolean active);
@@ -32,4 +34,21 @@ oneway interface IContinuousRecognitionCallback {
      * preempted with ERROR_PREEMPTED as before.
      */
     void onPrimaryDictation(String sessionId, boolean active, long elapsedRealtimeMs);
+
+    /**
+     * Interim hypothesis: the transcript of every segment finalized so far
+     * (including the one just finalized), so a client can render a growing
+     * result while the stream continues. The offline engine emits no
+     * per-token draft; this is the closest interim state. Only delivered to
+     * clients that requested CAPABILITY_PARTIAL_RESULTS.
+     */
+    void onPartialResult(String sessionId, long sequence, String text, boolean isFinalSegment);
+
+    /**
+     * Terminal completion: the same fully stitched text as the last
+     * onFinalResult, plus a Bundle of telemetry (audioMs, inferenceMs,
+     * queueWaitMs, modelWarm). Sent when the stream ends; clients that only
+     * need the text can ignore it.
+     */
+    void onCompleted(String sessionId, String text, in Bundle extras);
 }

@@ -7,14 +7,14 @@ use std::{
     panic::{catch_unwind, AssertUnwindSafe},
     ptr,
 };
-#[cfg(target_os = "android")]
 mod dictation_terms;
 mod documents;
+mod recognition_benchmark;
 
 /// JNI only converts values. The same core entrypoint is exercised by the
 /// shared behavioral suite; this adapter contains no product decisions.
 #[no_mangle]
-pub extern "system" fn Java_com_govorun_lite_shared_SharedBusiness_evaluateNative(
+pub extern "system" fn Java_app_fluffy_voice_shared_SharedBusiness_evaluateNative(
     mut env: JNIEnv,
     _receiver: JObject,
     input: JString,

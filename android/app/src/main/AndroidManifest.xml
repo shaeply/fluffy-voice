@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Only Govorun holds this: an app's lock-screen volume-key activity requires it, so only Govorun can open it. -->
+    <!-- Only Fluffy holds this: an app's lock-screen volume-key activity requires it, so only Fluffy can open it. -->
     <permission
         android:name="${applicationId}.permission.VOLUME_KEY"
         android:protectionLevel="signature" />
@@ -39,13 +39,17 @@
     </queries>
 
     <application
-        android:name="${govorunApplicationClass}"
-        android:allowBackup="false"
+        android:name="${fluffyApplicationClass}"
+        android:allowBackup="true"
+        android:backupAgent=".transfer.SettingsBackupAgent"
+        android:fullBackupOnly="true"
+        android:fullBackupContent="@xml/settings_backup"
+        android:dataExtractionRules="@xml/settings_extraction"
         android:icon="@mipmap/ic_launcher"
-        android:label="${govorunAppLabel}"
+        android:label="${fluffyAppLabel}"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="false"
-        android:theme="@style/Theme.GovorunLite"
+        android:theme="@style/Theme.FluffyLite"
         tools:targetApi="35">
 
         <provider
@@ -75,20 +79,17 @@
             android:screenOrientation="portrait"
             tools:ignore="LockedOrientationActivity" />
 
-        <activity
-            android:name=".ui.FuturePlansActivity"
-            android:exported="false"
-            android:parentActivityName=".ui.MainActivity"
-            android:screenOrientation="portrait"
-            tools:ignore="LockedOrientationActivity" />
-
 
         <activity
             android:name=".ui.SettingsActivity"
-            android:exported="false"
+            android:exported="true"
             android:parentActivityName=".ui.MainActivity"
             android:screenOrientation="portrait"
-            tools:ignore="LockedOrientationActivity" />
+            tools:ignore="LockedOrientationActivity">
+            <intent-filter>
+                <action android:name="com.govorun.action.OPEN_MODEL_SETTINGS" />
+            </intent-filter>
+        </activity>
 
         <activity
             android:name=".ui.DictionaryActivity"
@@ -107,10 +108,15 @@
 
         <activity
             android:name=".ui.BenchmarkActivity"
-            android:exported="false"
+            android:exported="true"
             android:parentActivityName=".ui.SettingsActivity"
             android:screenOrientation="portrait"
-            tools:ignore="LockedOrientationActivity" />
+            tools:ignore="LockedOrientationActivity">
+            <intent-filter>
+                <action android:name="com.govorun.action.OPEN_BENCHMARK" />
+                <action android:name="com.govorun.action.OPEN_DIAGNOSTICS" />
+            </intent-filter>
+        </activity>
 
         <activity
             android:name=".ui.LicensesActivity"
@@ -125,14 +131,18 @@
             android:exported="false"
             android:noHistory="true"
             android:taskAffinity=""
-            android:theme="@style/Theme.GovorunLite" />
+            android:theme="@style/Theme.FluffyLite" />
 
         <activity
             android:name=".api.AuthorizedAppsActivity"
-            android:exported="false"
+            android:exported="true"
             android:parentActivityName=".ui.SettingsActivity"
             android:screenOrientation="portrait"
-            tools:ignore="LockedOrientationActivity" />
+            tools:ignore="LockedOrientationActivity">
+            <intent-filter>
+                <action android:name="com.govorun.action.OPEN_CLIENT_ACCESS" />
+            </intent-filter>
+        </activity>
 
         <service
             android:name=".api.RecognitionService"
@@ -178,11 +188,5 @@
             </intent-filter>
         </service>
 
-        <service android:name="com.govorun.lite.keyboard.KeyboardEngineService" android:exported="false" />
-
-        <provider
-            android:name=".keyboard.KeyboardStyleCatalogProvider"
-            android:authorities="${applicationId}.keyboardStyles"
-            android:exported="false" />
     </application>
 </manifest>

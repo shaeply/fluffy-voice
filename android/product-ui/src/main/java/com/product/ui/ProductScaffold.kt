@@ -2,6 +2,12 @@ package com.product.ui
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -12,6 +18,7 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -20,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -49,57 +57,83 @@ fun ProductScaffold(
     trailingAction: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
+    val topBar: @Composable () -> Unit = {
+        TopAppBar(
+            navigationIcon = {
+                if (onBack != null) {
+                    IconButton(onClick = onBack, modifier = Modifier.padding(start = 8.dp, end = 4.dp)) {
+                        Surface(
+                            modifier = Modifier.size(ProductTokens.Settings.BackButton),
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.pageCard,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    PhosphorIcons.Regular.ArrowLeft,
+                                    contentDescription = "Назад",
+                                    modifier = Modifier.size(ProductTokens.Size.TopBarNavigationIcon),
+                                )
+                            }
+                        }
+                    }
+                } else if (navigationAction != null) {
+                    IconButton(onClick = navigationAction.onClick, modifier = Modifier.semantics {
+                        if (navigationBadge != null) stateDescription = navigationBadge
+                    }) {
+                        BadgedBox(badge = { if (navigationBadge != null) Badge(containerColor = MaterialTheme.colorScheme.primary) }) {
+                            Icon(navigationAction.icon, contentDescription = navigationAction.description,
+                                modifier = Modifier.size(ProductTokens.Size.TopBarNavigationIcon))
+                        }
+                    }
+                }
+            },
+            title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            actions = {
+                actions.forEach { action ->
+                    IconButton(onClick = action.onClick) {
+                        Icon(
+                            action.icon,
+                            contentDescription = action.description,
+                            modifier = Modifier.size(ProductTokens.Size.TopBarActionIcon),
+                        )
+                    }
+                }
+                trailingAction()
+            },
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+        )
+    }
+    if (ProgressiveHeaderStyle.ENABLED) {
+        // Content extends behind the header: screens receive only the status-bar
+        // inset on top, and the shared padding helpers put the header height
+        // back inside their scrollable area (see ProgressiveHeader.kt).
+        val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        Box(modifier.fillMaxSize().background(containerColor)) {
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+                content(
+                    PaddingValues(
+                        start = 0.dp,
+                        top = statusTop,
+                        end = 0.dp,
+                        bottom = navBottom,
+                    ),
+                )
+            }
+            ProgressiveHeaderScrim(
+                color = containerColor,
+                headerHeight = statusTop + ProgressiveHeaderStyle.headerHeight,
+            )
+            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()) { topBar() }
+        }
+        return
+    }
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = containerColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    if (onBack != null) {
-                        IconButton(onClick = onBack, modifier = Modifier.padding(start = 8.dp, end = 4.dp)) {
-                            Surface(
-                                modifier = Modifier.size(ProductTokens.Settings.BackButton),
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.pageCard,
-                                contentColor = MaterialTheme.colorScheme.onSurface,
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        PhosphorIcons.Regular.ArrowLeft,
-                                        contentDescription = "Назад",
-                                        modifier = Modifier.size(ProductTokens.Size.TopBarNavigationIcon),
-                                    )
-                                }
-                            }
-                        }
-                    } else if (navigationAction != null) {
-                        IconButton(onClick = navigationAction.onClick, modifier = Modifier.semantics {
-                            if (navigationBadge != null) stateDescription = navigationBadge
-                        }) {
-                            BadgedBox(badge = { if (navigationBadge != null) Badge(containerColor = MaterialTheme.colorScheme.primary) }) {
-                                Icon(navigationAction.icon, contentDescription = navigationAction.description,
-                                    modifier = Modifier.size(ProductTokens.Size.TopBarNavigationIcon))
-                            }
-                        }
-                    }
-                },
-                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                actions = {
-                    actions.forEach { action ->
-                        IconButton(onClick = action.onClick) {
-                            Icon(
-                                action.icon,
-                                contentDescription = action.description,
-                                modifier = Modifier.size(ProductTokens.Size.TopBarActionIcon),
-                            )
-                        }
-                    }
-                    trailingAction()
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-            )
-        },
+        topBar = topBar,
         content = content,
     )
 }
@@ -110,6 +144,6 @@ fun productScreenPadding(
 ) = PaddingValues(
     start = ProductTokens.Spacing.Section,
     end = ProductTokens.Spacing.Section,
-    top = top,
+    top = top + if (ProgressiveHeaderStyle.ENABLED) ProgressiveHeaderStyle.headerHeight else 0.dp,
     bottom = bottom,
 )
